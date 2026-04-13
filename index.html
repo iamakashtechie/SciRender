@@ -190,6 +190,8 @@ textarea#inp:focus{background:#111}
   <div id="toolbar">
     <button class="tb-btn go" onclick="loadSample()">⬇ load sample</button>
     <div class="tb-sep"></div>
+    <button class="tb-btn warn" onclick="loadBroken()">⬇ load broken input</button>
+    <div class="tb-sep"></div>
     <button class="tb-btn warn" onclick="loadProblematic()">⬇ load IS800 doc</button>
     <div class="tb-sep"></div>
     <button class="tb-btn" onclick="clearAll()">✕ clear</button>
@@ -305,6 +307,60 @@ LaTeX like \frac{a}{b} and wraps it automatically."></textarea>
 
 <script>
 // ─── SAMPLE DATA ────────────────────────────────────────────────────────────
+const SAMPLE_BROKEN = `## Stress Test: Broken / Mixed Delimiter Input
+
+This sample contains the exact malformed patterns that come from real LLM copy-paste.
+Toggle **auto-fix math OFF** to see raw failures. Toggle it back ON to see all fixed.
+
+---
+
+### Pattern 1 — \\$ inside a LaTeX expression (\\sqrt{250/\\$f_y\\$})
+
+The epsilon factor is \\sqrt{250/$f_y$} where f_y is the yield stress.
+
+---
+
+### Pattern 2 — Individual tokens wrapped separately inside \\frac
+
+The gross section yielding capacity:
+
+\\frac{$A_g$ $f_y$}{$\\gamma_{m0}$} = \\frac{1336 × 250}{1.1} = 303.6\\text{ kN}
+
+---
+
+### Pattern 3 — Double \\$\\$ closing and partial wraps
+
+\\frac{0.9 A_{nc}$ $f_u$}{$\\gamma_{m1}$} + \\frac{\\beta A_{go}f_y}{\\gamma_{m0}$}
+
+---
+
+### Pattern 4 — Unicode symbols (ββ, ××) in expressions
+
+\\beta = 1.4 - 0.076(w/t)(f_y/f_u)(b_s/L_c) = 0.89   (where ββ represents the reduction factor)
+
+Net section rupture:
+
+592\\text{ mm}^2
+
+---
+
+### Pattern 5 — \\$\\times\\$ inside a \\frac (fully broken)
+
+\\frac{0.9 $\\times$ 592 $\\times$ 410}{1.25} + \\frac{0.89 $\\times$ 568 $\\times$ 250}{1.1} = 174.5 + 114.9 = 289.4\\text{ kN}
+
+---
+
+### Pattern 6 — Mix of unicode and bare LaTeX (no delimiters at all)
+
+For a field weld where γ_{mw} = 1.5, the capacity is:
+
+f_w = \\frac{f_u × 0.7s}{√3 × γ_{mw}}  N/mm
+
+The section factor ε = √(250/f_y) governs classification into Class 1, 2, 3, or 4.
+
+Physical properties: ρ = 7850 kg/m^3, E = 2.0 × 10^5 N/mm^2, μ = 0.3
+`;
+
 const SAMPLE_BASIC = `## Mock Q1: Welded Beam-Column Joint
 
 **Question:** Design a welded connection (Beam: ISMB 350, $b_f=140$ mm, $t_f=14.2$ mm; Column: ISWB 500) to transfer a factored moment of 52 kN-m and shear of 165 kN.
@@ -438,81 +494,145 @@ T_{db} \approx 275 kN (governs for this geometry).
 
 Special Moment Frames (SMF) must use E250B steel with inelastic joint rotation capacity of 0.04 radians (Section 12.11).`;
 
-// ─── PREPROCESSOR ───────────────────────────────────────────────────────────
-// Wraps un-delimited LaTeX math patterns in $...$ or $$...$$
+// ─── PREPROCESSOR v2 ─────────────────────────────────────────────────────────
+// 3-stage pipeline:
+//   STAGE 1 — Sanitise: fix broken/mixed delimiters, unicode symbols, typos
+//   STAGE 2 — Normalise plain text segments (no $...$)
+//   STAGE 3 — Wrap detected LaTeX patterns in $...$
+
 function preprocess(text) {
   if (!document.getElementById('preproc').checked) return { out: text, fixes: 0 };
-  let out = text;
   let fixes = 0;
 
-  // Patterns that should NOT be touched (already in $...$)
-  // Strategy: we tokenise, skip already-delimited, process rest
+  // ── STAGE 1: SANITISE ─────────────────────────────────────────────────────
+  let s = text;
 
-  // Split into segments: already-math vs plain text
-  const parts = [];
-  const mathRe = /(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$)/g;
-  let last = 0, m;
-  while ((m = mathRe.exec(out)) !== null) {
-    if (m.index > last) parts.push({ t: 'text', s: out.slice(last, m.index) });
-    parts.push({ t: 'math', s: m[0] });
-    last = m.index + m[0].length;
-  }
-  if (last < out.length) parts.push({ t: 'text', s: out.slice(last) });
+  // 1a. Unicode math chars → LaTeX equivalents (must run BEFORE tokenising)
+  const unicodeMap = [
+    [/α/g,'\\alpha'],[/β/g,'\\beta'],[/γ/g,'\\gamma'],[/δ/g,'\\delta'],
+    [/ε/g,'\\epsilon'],[/ζ/g,'\\zeta'],[/η/g,'\\eta'],[/θ/g,'\\theta'],
+    [/λ/g,'\\lambda'],[/μ/g,'\\mu'],[/ν/g,'\\nu'],[/ξ/g,'\\xi'],
+    [/π/g,'\\pi'],[/ρ/g,'\\rho'],[/σ/g,'\\sigma'],[/τ/g,'\\tau'],
+    [/φ/g,'\\phi'],[/χ/g,'\\chi'],[/ψ/g,'\\psi'],[/ω/g,'\\omega'],
+    [/Γ/g,'\\Gamma'],[/Δ/g,'\\Delta'],[/Θ/g,'\\Theta'],[/Λ/g,'\\Lambda'],
+    [/Σ/g,'\\Sigma'],[/Φ/g,'\\Phi'],[/Ψ/g,'\\Psi'],[/Ω/g,'\\Omega'],
+    [/×/g,'\\times'],[/÷/g,'\\div'],[/≈/g,'\\approx'],[/≤/g,'\\leq'],
+    [/≥/g,'\\geq'],[/≠/g,'\\neq'],[/±/g,'\\pm'],[/→/g,'\\to'],
+    [/⟹/g,'\\implies'],[/∞/g,'\\infty'],[/∂/g,'\\partial'],[/∇/g,'\\nabla'],
+    [/∑/g,'\\sum'],[/∫/g,'\\int'],[/√/g,'\\sqrt'],[/²/g,'^2'],[/³/g,'^3'],
+  ];
+  unicodeMap.forEach(([re, rep]) => { if (re.test(s)) { s = s.replace(re, rep); fixes++; } });
 
-  const processed = parts.map(p => {
-    if (p.t === 'math') return p.s;
-    let s = p.s;
+  // 1b. Remove doubled operators that happen from copy-paste: ×× → \times, -- → -
+  s = s.replace(/\\times\\times/g, '\\times');
+  s = s.replace(/\\\times\s*×/g, '\\times');
+  s = s.replace(/×\s*\\times/g, '\\times');
+  s = s.replace(/××/g, '\\times');
 
-    // 1. Standalone equation lines: word = \frac or word = value with LaTeX
-    s = s.replace(/^([ \t]*)([A-Za-z_][\w{}^_]*\s*=\s*(?:\\frac|\\sqrt|\\sum|\\int|\\prod)[\s\S]*?)$/gm, (_, indent, expr) => {
-      fixes++;
-      return indent + '$$' + expr.trim() + '$$';
-    });
-
-    // 2. \frac, \sqrt, \sum, \int, \prod not yet wrapped
-    s = s.replace(/(?<!\$)(\\(?:frac|sqrt|sum|int|prod|lim|oint)\{[^}]*\}(?:\{[^}]*\})?(?:\^[{^\w]*}?)?(?:_[{_\w]*}?)*)(?!\$)/g, (m2) => {
-      fixes++;
-      return '$' + m2 + '$';
-    });
-
-    // 3. Greek letters standalone or in expressions
-    s = s.replace(/(?<!\$|\\)\\(alpha|beta|gamma|delta|epsilon|zeta|eta|theta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Upsilon|Phi|Psi|Omega)(?:_\{[^}]+\}|_[a-zA-Z0-9]|\^\{[^}]+\}|\^[a-zA-Z0-9])?/g, (m2) => {
-      fixes++;
-      return '$' + m2 + '$';
-    });
-
-    // 4. Subscript/superscript variable expressions: X_{abc}, f_y, T_{dg}, M_p etc
-    s = s.replace(/(?<!\$)(?<![a-zA-Z\\])((?:[A-Za-z]{1,4})(?:_\{[^}$\n]+\}|_[a-zA-Z0-9])(?:\^\{[^}$\n]+\}|\^[a-zA-Z0-9])?)(?![a-zA-Z$])/g, (m2, expr) => {
-      // Only wrap if it looks like a variable (not common English word fragments)
-      if (/^(and|the|for|not|are|but|its|can|may|use|per|any|all|non|two|our|one)$/i.test(expr.replace(/_.*/, ''))) return m2;
-      if (expr.length < 2) return m2;
-      fixes++;
-      return '$' + expr + '$';
-    });
-
-    // 5. Superscripts with numbers: 10^5, 10^{-6}, m^2, m^3, N/mm^2
-    s = s.replace(/(?<!\$)(\b[\w]+\^(?:\{[^}$\n]+\}|[0-9\-+]+))/g, (m2) => {
-      if (/^\$/.test(m2)) return m2;
-      fixes++;
-      return '$' + m2 + '$';
-    });
-
-    // 6. Math relations standing alone: \approx, \leq, \geq, \implies, \neq, \times, \pm
-    s = s.replace(/(?<!\$)(\\(?:approx|leq|geq|neq|implies|equiv|times|pm|mp|cdot|infty|partial|nabla|hbar))(?!\$)/g, (m2) => {
-      fixes++;
-      return '$' + m2 + '$';
-    });
-
-    // 7. Units in table cells: value unit^exp like "7850 kg/m^3", "2.0 × 10^5 N/mm^2"
-    s = s.replace(/(?<!\$)(\d[\d,\.]*\s*(?:×|x|\\\times)\s*10\^\{?[\-+]?\d+\}?(?:\s*[A-Za-z/²³]+)?)/g, (m2) => {
-      fixes++;
-      return '$' + m2.replace(/×/g, '\\times').replace(/x\s*(?=10)/, '\\times ') + '$';
-    });
-
-    return s;
+  // 1c. Fix broken $-delimiters INSIDE LaTeX expressions.
+  //     Pattern: \cmd{...$var$...} — the inner $ breaks KaTeX.
+  //     Strategy: inside any \cmd{...} block, strip lone $ signs.
+  s = s.replace(/(\\[a-zA-Z]+\{[^}]*)\$([^${}]*)\$([^}]*\})/g, (_, pre, inner, post) => {
+    fixes++;
+    return pre + inner + post;
+  });
+  // Also handle nested braces one level deep
+  s = s.replace(/(\\[a-zA-Z]+\{[^}]*\{[^}]*)\$([^${}]*)\$([^}]*\}[^}]*\})/g, (_, pre, inner, post) => {
+    fixes++;
+    return pre + inner + post;
   });
 
-  return { out: processed.join(''), fixes };
+  // 1d. Fix $$ used as closing of a single $: \gamma_{m0}$$ → \gamma_{m0}$
+  //     But only when it appears at end of a math-like token, not at start of block math
+  s = s.replace(/([^$\n])\$\$(?!\$)(?=[^$\n]|\s|$)/g, (_, before) => {
+    fixes++;
+    return before + '$';
+  });
+
+  // 1e. Strip orphan $ that immediately precede or follow a \cmd (broken partial wraps)
+  //     e.g.  \frac{$A_g$ $f_y$}{...}  →  \frac{A_g f_y}{...}
+  //     Detect: $word$ patterns inside {} groups → strip delimiters
+  s = s.replace(/\{([^}]*)\}/g, (match, inner) => {
+    if (!inner.includes('$')) return match;
+    const cleaned = inner.replace(/\$([^$\n]+?)\$/g, '$1');
+    if (cleaned !== inner) fixes++;
+    return '{' + cleaned + '}';
+  });
+
+  // 1f. Isolated $\cmd$ patterns that are then inside a larger LaTeX expr break things.
+  //     e.g.  \frac{A_g f_y}{\gamma_{m0}} = 303.6  (now clean after 1e)
+  //     But:  \frac{0.9 $\times$ 592...  — $\times$ inside \frac arg
+  //     Already handled by 1e for {}-groups. Handle bare args too:
+  s = s.replace(/(\\frac|\\sqrt|\\text)\{([^}]*)\$([^$\n]+?)\$([^}]*)\}/g, (_, cmd, pre, inner, post) => {
+    fixes++;
+    return cmd + '{' + pre + inner + post + '}';
+  });
+
+  // ── STAGE 2: TOKENISE into [already-math, plain-text] segments ───────────
+  // After sanitising, remaining $...$ blocks should be valid. Tokenise around them.
+  const parts = [];
+  const mathRe = /(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$)/g;
+  let last = 0, mm;
+  while ((mm = mathRe.exec(s)) !== null) {
+    if (mm.index > last) parts.push({ t: 'text', v: s.slice(last, mm.index) });
+    parts.push({ t: 'math', v: mm[0] });
+    last = mm.index + mm[0].length;
+  }
+  if (last < s.length) parts.push({ t: 'text', v: s.slice(last) });
+
+  // ── STAGE 3: WRAP un-delimited LaTeX in plain-text segments ──────────────
+  const STOP_WORDS = /^(and|the|for|not|are|but|its|can|may|use|per|any|all|non|two|our|one|was|has|via|sub|top|max|min|let|set|get|put|run|end|new|old|key)$/i;
+
+  const wrapSegment = (raw) => {
+    let t = raw;
+
+    // W1. Full display equations on their own line:
+    //     LHS = \frac{...}{...} or LHS = \sqrt{...} etc.
+    t = t.replace(/^([ \t]*)([\w{}^_\\ ]+\s*=\s*(?:\\frac|\\sqrt|\\sum|\\int|\\prod|\\lim)\b.+)$/gm,
+      (_, ind, expr) => { fixes++; return ind + '\n$$' + expr.trim() + '$$\n'; });
+
+    // W2. Inline \frac, \sqrt, \sum, \int, \prod (not already in $$)
+    t = t.replace(/(?<!\$)(\\(?:frac|sqrt|sum|int|prod|lim|oint)\s*(?:\{[^}]*\}\s*){1,2}(?:\^\{[^}]*\}|\^[\w])?(?:_\{[^}]*\}|_[\w])?)/g,
+      (m2) => { fixes++; return '$' + m2 + '$'; });
+
+    // W3. LaTeX commands: \text{}, \mathbf{}, \vec{}, \hat{} etc.
+    t = t.replace(/(?<!\$)(\\(?:text|mathbf|mathit|mathrm|vec|hat|bar|dot|tilde|overline|underline|boldsymbol)\{[^}]+\})/g,
+      (m2) => { fixes++; return '$' + m2 + '$'; });
+
+    // W4. Greek letter commands with optional sub/superscript
+    t = t.replace(/(?<!\$|{|\\)\\(alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|pi|varpi|rho|varrho|sigma|varsigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Upsilon|Phi|Psi|Omega)(?:_\{[^}$\n]+\}|_[a-zA-Z0-9@]|\^\{[^}$\n]+\}|\^[a-zA-Z0-9])?/g,
+      (m2) => { fixes++; return '$' + m2 + '$'; });
+
+    // W5. Math operator symbols: \approx \leq \geq \neq \implies \times \pm etc.
+    t = t.replace(/(?<!\$|{)(\\(?:approx|leq|geq|neq|implies|iff|equiv|times|div|pm|mp|cdot|circ|infty|partial|nabla|hbar|forall|exists|in|notin|subset|supset|cup|cap|to|rightarrow|leftarrow|Rightarrow|Leftarrow))(?!\$|})/g,
+      (m2) => { fixes++; return '$' + m2 + '$'; });
+
+    // W6. Variable subscripts/superscripts: T_{dg}, f_y, A_{nc}, M_p, \gamma_{m0}
+    t = t.replace(/(?<![a-zA-Z$\\}])((?:[A-Za-z]{1,5})(?:_\{[^}$\n]{1,20}\}|_[a-zA-Z0-9])(?:\^\{[^}$\n]{1,10}\}|\^[a-zA-Z0-9])?)(?![a-zA-Z$])/g,
+      (m2, expr) => {
+        const base = expr.split(/[_^]/)[0];
+        if (STOP_WORDS.test(base)) return m2;
+        fixes++;
+        return '$' + expr + '$';
+      });
+
+    // W7. Numeric superscripts: 10^5, 10^{-6}, mm^2, kN/m^2, N/mm^2
+    t = t.replace(/(?<!\$)(\b[A-Za-z0-9/]+\^(?:\{[^}$\n]+\}|[0-9\-+]{1,3})\b)/g,
+      (m2) => { fixes++; return '$' + m2 + '$'; });
+
+    // W8. Scientific notation: 2.0 \times 10^5, 12 \times 10^{-6}
+    t = t.replace(/(?<!\$)(\d[\d,\.]*\s*\\times\s*10\^\{?[\-+]?\d+\}?(?:\s*[A-Za-z/]+)?)/g,
+      (m2) => { fixes++; return '$' + m2 + '$'; });
+
+    return t;
+  };
+
+  const result = parts.map(p => p.t === 'math' ? p.v : wrapSegment(p.v)).join('');
+
+  // Final cleanup: collapse adjacent same-type delimiters that sneak through
+  // e.g. $A$ $=$ $B$ on one line can be merged? — leave for now, KaTeX handles it fine.
+
+  return { out: result, fixes };
 }
 
 // ─── RENDER ──────────────────────────────────────────────────────────────────
@@ -621,6 +741,7 @@ function setStatus(txt, cls) {
 }
 
 function loadSample() { document.getElementById('inp').value = SAMPLE_BASIC; render(); updateCounts(); }
+function loadBroken() { document.getElementById('inp').value = SAMPLE_BROKEN; render(); updateCounts(); }
 function loadProblematic() { document.getElementById('inp').value = SAMPLE_IS800; render(); updateCounts(); }
 function clearAll() { document.getElementById('inp').value = ''; render(); updateCounts(); }
 
