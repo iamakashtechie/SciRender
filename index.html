@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SciRender — Scientific Notation Renderer</title>
+<title>SciRender v2 — Scientific Notation Renderer</title>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
@@ -12,564 +12,697 @@
 <script src="https://cdn.jsdelivr.net/npm/marked@9.1.6/marked.min.js"></script>
 
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500&display=swap');
 
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 
-  :root {
-    --bg:       #0d0d0d;
-    --bg2:      #141414;
-    --bg3:      #1a1a1a;
-    --border:   #2e2e2e;
-    --border2:  #3d3d3d;
-    --green:    #39ff14;
-    --green-dim:#1a7a08;
-    --amber:    #f5a623;
-    --text:     #c8c8c8;
-    --text-dim: #666;
-    --white:    #e8e8e8;
-    --red:      #ff4444;
-    --mono:     'IBM Plex Mono', monospace;
-    --sans:     'IBM Plex Sans', sans-serif;
-  }
+:root{
+  --bg:#0d0d0d;--bg2:#141414;--bg3:#1c1c1c;
+  --border:#2a2a2a;--border2:#3a3a3a;
+  --green:#39ff14;--green-dim:#1a7a08;--green-bg:#0a1f06;
+  --amber:#f5a623;--amber-bg:#1f1400;
+  --blue:#4da6ff;--blue-bg:#001525;
+  --text:#c0c0c0;--text-dim:#555;--white:#ebebeb;--red:#ff4444;
+  --mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans',sans-serif;
+}
 
-  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 13px; line-height: 1.6; }
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:13px;line-height:1.6;overflow:hidden}
 
-  /* ── SCANLINE OVERLAY ── */
-  body::before {
-    content: '';
-    position: fixed; inset: 0;
-    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
-    pointer-events: none; z-index: 9999;
-  }
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.025) 2px,rgba(0,0,0,0.025) 4px);pointer-events:none;z-index:9999}
 
-  /* ── TOPBAR ── */
-  #topbar {
-    display: flex; align-items: stretch;
-    border-bottom: 2px solid var(--green);
-    background: var(--bg2);
-    height: 44px;
-  }
-  #logo {
-    display: flex; align-items: center;
-    padding: 0 18px;
-    border-right: 1px solid var(--border2);
-    font-weight: 700; font-size: 15px;
-    color: var(--green);
-    letter-spacing: 0.08em;
-    white-space: nowrap;
-  }
-  #logo span { color: var(--text-dim); font-weight: 400; margin-left: 6px; font-size: 11px; letter-spacing: 0.04em; }
-  #nav {
-    display: flex; align-items: stretch; flex: 1;
-  }
-  .nav-btn {
-    display: flex; align-items: center;
-    padding: 0 16px;
-    border: none; border-right: 1px solid var(--border);
-    background: transparent; color: var(--text-dim);
-    font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em;
-    cursor: pointer; text-transform: uppercase;
-    transition: color 0.1s, background 0.1s;
-  }
-  .nav-btn:hover { color: var(--white); background: var(--bg3); }
-  .nav-btn.active { color: var(--green); border-bottom: 2px solid var(--green); margin-bottom: -2px; background: var(--bg3); }
-  #status-bar {
-    display: flex; align-items: center; gap: 16px;
-    margin-left: auto; padding: 0 16px;
-    font-size: 10px; color: var(--text-dim); letter-spacing: 0.05em;
-  }
-  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); display: inline-block; margin-right: 5px; animation: blink 1.8s infinite; }
-  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+/* TOPBAR */
+#topbar{display:flex;align-items:stretch;border-bottom:2px solid var(--green);background:var(--bg2);height:44px;flex-shrink:0}
+#logo{display:flex;align-items:center;padding:0 18px;border-right:1px solid var(--border2);font-weight:700;font-size:15px;color:var(--green);letter-spacing:.08em;white-space:nowrap;gap:10px}
+#logo small{color:var(--text-dim);font-weight:400;font-size:10px;letter-spacing:.04em;border:1px solid var(--border2);padding:2px 7px}
+#nav{display:flex;align-items:stretch;flex:1}
+.nav-btn{display:flex;align-items:center;padding:0 16px;border:none;border-right:1px solid var(--border);background:transparent;color:var(--text-dim);font-family:var(--mono);font-size:11px;letter-spacing:.06em;cursor:pointer;text-transform:uppercase;transition:color .1s,background .1s}
+.nav-btn:hover{color:var(--white);background:var(--bg3)}
+.nav-btn.active{color:var(--green);border-bottom:2px solid var(--green);margin-bottom:-2px;background:var(--bg3)}
+#clock{display:flex;align-items:center;padding:0 16px;font-size:10px;color:var(--text-dim);border-left:1px solid var(--border);gap:8px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 1.8s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
 
-  /* ── LAYOUT ── */
-  #app { display: flex; flex-direction: column; height: calc(100vh - 44px); }
+/* LAYOUT */
+#shell{display:flex;flex-direction:column;height:calc(100vh - 44px)}
 
-  #toolbar {
-    display: flex; align-items: center; gap: 0;
-    border-bottom: 1px solid var(--border);
-    background: var(--bg2);
-    height: 36px; flex-shrink: 0;
-  }
-  .tb-btn {
-    display: flex; align-items: center; gap: 6px;
-    padding: 0 14px; height: 100%;
-    border: none; border-right: 1px solid var(--border);
-    background: transparent; color: var(--text-dim);
-    font-family: var(--mono); font-size: 11px; letter-spacing: 0.05em;
-    cursor: pointer; white-space: nowrap;
-    transition: color 0.1s, background 0.1s;
-  }
-  .tb-btn:hover { background: var(--bg3); color: var(--white); }
-  .tb-btn.accent { color: var(--amber); }
-  .tb-btn.accent:hover { color: var(--white); }
-  .tb-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
-  #char-count { margin-left: auto; padding-right: 14px; font-size: 10px; color: var(--text-dim); }
+/* TOOLBAR */
+#toolbar{display:flex;align-items:center;border-bottom:1px solid var(--border);background:var(--bg2);height:36px;flex-shrink:0;gap:0}
+.tb-btn{display:flex;align-items:center;gap:5px;padding:0 13px;height:100%;border:none;border-right:1px solid var(--border);background:transparent;color:var(--text-dim);font-family:var(--mono);font-size:11px;letter-spacing:.04em;cursor:pointer;white-space:nowrap;transition:color .1s,background .1s}
+.tb-btn:hover{background:var(--bg3);color:var(--white)}
+.tb-btn.go{color:var(--green)}.tb-btn.go:hover{background:var(--green-bg)}
+.tb-btn.warn{color:var(--amber)}.tb-btn.warn:hover{background:var(--amber-bg)}
+.tb-sep{width:1px;height:18px;background:var(--border);margin:0 2px}
 
-  /* ── PANELS ── */
-  #panels { display: flex; flex: 1; overflow: hidden; }
+/* PREPROCESSOR TOGGLE */
+#pre-toggle{display:flex;align-items:center;gap:8px;padding:0 14px;margin-left:auto;border-left:1px solid var(--border);font-size:10px;color:var(--text-dim);white-space:nowrap}
+#pre-toggle label{cursor:pointer;display:flex;align-items:center;gap:6px}
+.switch{position:relative;display:inline-block;width:30px;height:16px}
+.switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;inset:0;background:var(--border2);transition:.2s;border-radius:16px;cursor:pointer}
+.slider:before{position:absolute;content:"";height:10px;width:10px;left:3px;bottom:3px;background:var(--text-dim);transition:.2s;border-radius:50%}
+input:checked+.slider{background:var(--green-dim)}
+input:checked+.slider:before{transform:translateX(14px);background:var(--green)}
 
-  .panel { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
-  .panel + .panel { border-left: 2px solid var(--border2); }
+/* PANELS */
+#panels{display:flex;flex:1;overflow:hidden}
+.panel{display:flex;flex-direction:column;flex:1;overflow:hidden;min-width:0}
+.panel+.panel{border-left:2px solid var(--border2)}
+.panel-hdr{display:flex;align-items:center;justify-content:space-between;padding:5px 12px;border-bottom:1px solid var(--border);background:var(--bg2);flex-shrink:0;gap:8px}
+.panel-label{font-size:10px;letter-spacing:.12em;color:var(--text-dim);text-transform:uppercase}
+.panel-badges{display:flex;gap:6px}
+.badge{font-size:9px;padding:2px 7px;border:1px solid var(--border2);color:var(--text-dim);letter-spacing:.05em}
+.badge.green{border-color:var(--green-dim);color:var(--green)}
+.badge.amber{border-color:#7a5010;color:var(--amber)}
+.badge.blue{border-color:#1a4a7a;color:var(--blue)}
 
-  .panel-header {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 6px 12px;
-    border-bottom: 1px solid var(--border);
-    background: var(--bg2); flex-shrink: 0;
-  }
-  .panel-label { font-size: 10px; letter-spacing: 0.12em; color: var(--text-dim); text-transform: uppercase; }
-  .panel-badge {
-    font-size: 9px; padding: 2px 7px;
-    border: 1px solid var(--border2); color: var(--text-dim); letter-spacing: 0.06em;
-  }
-  .panel-badge.live { border-color: var(--green-dim); color: var(--green); }
+textarea#inp{flex:1;width:100%;background:var(--bg);color:var(--text);border:none;outline:none;resize:none;font-family:var(--mono);font-size:12.5px;line-height:1.75;padding:16px;caret-color:var(--green)}
+textarea#inp::placeholder{color:#2a2a2a}
+textarea#inp:focus{background:#111}
 
-  #input-area {
-    flex: 1; width: 100%;
-    background: var(--bg); color: var(--text);
-    border: none; outline: none; resize: none;
-    font-family: var(--mono); font-size: 12.5px; line-height: 1.75;
-    padding: 16px;
-    caret-color: var(--green);
-  }
-  #input-area::placeholder { color: #333; }
-  #input-area:focus { background: var(--bg2); }
+/* PREPROCESSED VIEW */
+#pre-view{flex:1;overflow-y:auto;padding:14px 16px;background:#090f09;font-family:var(--mono);font-size:11.5px;line-height:1.9;color:#7a9e7a;display:none;white-space:pre-wrap;word-break:break-word}
+#pre-view::-webkit-scrollbar{width:4px}
+#pre-view::-webkit-scrollbar-thumb{background:var(--border2)}
+.hi-math{color:var(--green);background:rgba(57,255,20,.06);border-radius:2px}
+.hi-block{color:var(--amber);background:rgba(245,166,35,.06)}
 
-  /* ── PREVIEW ── */
-  #preview-area {
-    flex: 1; overflow-y: auto;
-    padding: 20px 24px;
-    background: var(--bg);
-    font-family: var(--sans); font-size: 14px; line-height: 1.85; color: var(--text);
-  }
-  #preview-area::-webkit-scrollbar { width: 6px; }
-  #preview-area::-webkit-scrollbar-track { background: var(--bg2); }
-  #preview-area::-webkit-scrollbar-thumb { background: var(--border2); }
+/* RENDERED */
+#out{flex:1;overflow-y:auto;padding:22px 26px;background:var(--bg);font-family:var(--sans);font-size:14px;line-height:1.9;color:var(--text)}
+#out::-webkit-scrollbar{width:5px}
+#out::-webkit-scrollbar-track{background:var(--bg2)}
+#out::-webkit-scrollbar-thumb{background:var(--border2)}
 
-  #preview-area h1,#preview-area h2,#preview-area h3,#preview-area h4 {
-    font-family: var(--mono); font-weight: 700;
-    color: var(--green); margin: 1.4rem 0 0.5rem;
-    line-height: 1.3;
-  }
-  #preview-area h1 { font-size: 18px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
-  #preview-area h2 { font-size: 15px; }
-  #preview-area h3 { font-size: 13px; color: var(--amber); }
-  #preview-area p { margin: 0.5rem 0; }
-  #preview-area strong { color: var(--white); font-weight: 500; }
-  #preview-area em { color: var(--amber); font-style: normal; }
-  #preview-area ul,#preview-area ol { margin: 0.5rem 0 0.5rem 1.4rem; }
-  #preview-area li { margin: 0.3rem 0; }
-  #preview-area li::marker { color: var(--green); }
-  #preview-area code {
-    font-family: var(--mono); font-size: 12px;
-    background: var(--bg3); border: 1px solid var(--border);
-    padding: 1px 5px; color: var(--amber);
-  }
-  #preview-area pre {
-    background: var(--bg2); border: 1px solid var(--border);
-    border-left: 3px solid var(--green);
-    padding: 12px 14px; margin: 0.8rem 0; overflow-x: auto;
-  }
-  #preview-area pre code { background: none; border: none; padding: 0; color: var(--text); }
-  #preview-area blockquote {
-    border-left: 3px solid var(--amber);
-    padding: 6px 14px; margin: 0.8rem 0;
-    background: var(--bg2); color: var(--text-dim);
-  }
-  #preview-area hr { border: none; border-top: 1px solid var(--border); margin: 1.2rem 0; }
-  #preview-area table { border-collapse: collapse; width: 100%; margin: 0.8rem 0; font-size: 13px; }
-  #preview-area th { background: var(--bg3); color: var(--green); border: 1px solid var(--border); padding: 6px 10px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.05em; text-align: left; }
-  #preview-area td { border: 1px solid var(--border); padding: 5px 10px; }
-  #preview-area tr:nth-child(even) td { background: var(--bg2); }
+#out h1,#out h2,#out h3,#out h4{font-family:var(--mono);font-weight:700;margin:1.5rem 0 .6rem;line-height:1.3}
+#out h1{font-size:18px;color:var(--green);border-bottom:1px solid var(--border);padding-bottom:8px}
+#out h2{font-size:15px;color:var(--green)}
+#out h3{font-size:13px;color:var(--amber)}
+#out h4{font-size:12px;color:var(--blue);letter-spacing:.04em}
+#out p{margin:.55rem 0}
+#out strong{color:var(--white);font-weight:500}
+#out em{color:var(--amber);font-style:normal}
+#out ul,#out ol{margin:.5rem 0 .5rem 1.4rem}
+#out li{margin:.3rem 0}
+#out li::marker{color:var(--green)}
+#out code{font-family:var(--mono);font-size:11.5px;background:var(--bg3);border:1px solid var(--border);padding:1px 5px;color:var(--amber)}
+#out pre{background:var(--bg2);border:1px solid var(--border);border-left:3px solid var(--green);padding:12px 14px;margin:.8rem 0;overflow-x:auto}
+#out pre code{background:none;border:none;padding:0;color:var(--text)}
+#out blockquote{border-left:3px solid var(--amber);padding:6px 14px;margin:.8rem 0;background:var(--bg2);color:var(--text-dim)}
+#out hr{border:none;border-top:1px solid var(--border);margin:1.2rem 0}
+#out table{border-collapse:collapse;width:100%;margin:.8rem 0;font-size:13px}
+#out th{background:var(--bg3);color:var(--green);border:1px solid var(--border);padding:7px 11px;font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-align:left}
+#out td{border:1px solid var(--border);padding:6px 11px;vertical-align:top}
+#out tr:nth-child(even) td{background:var(--bg2)}
+#out .katex{font-size:1.05em;color:var(--white)}
+#out .katex-display{margin:1rem 0;padding:14px 18px;background:var(--bg2);border:1px solid var(--border);border-left:3px solid var(--amber);overflow-x:auto}
+#out .katex-error{color:var(--red);font-family:var(--mono);font-size:11px}
 
-  /* KaTeX overrides */
-  #preview-area .katex { font-size: 1.05em; color: var(--white); }
-  #preview-area .katex-display { margin: 1rem 0; padding: 12px 16px; background: var(--bg2); border: 1px solid var(--border); border-left: 3px solid var(--amber); overflow-x: auto; }
-  #preview-area .katex-display .katex { color: var(--white); }
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:10px;color:var(--text-dim);text-align:center}
+.empty .sym{font-size:36px;color:var(--border2)}
+.empty p{font-size:10px;letter-spacing:.08em;color:#2d2d2d}
 
-  .empty-state {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    height: 100%; color: var(--text-dim); text-align: center; gap: 10px;
-  }
-  .empty-state .big { font-size: 32px; color: var(--border2); }
-  .empty-state p { font-size: 11px; letter-spacing: 0.06em; color: #333; }
+/* STATUS BAR */
+#sbar{display:flex;align-items:center;gap:0;padding:0;height:22px;border-top:1px solid var(--border);background:var(--bg2);flex-shrink:0;font-size:10px}
+.sb-item{padding:0 12px;height:100%;display:flex;align-items:center;border-right:1px solid var(--border);color:var(--text-dim);white-space:nowrap;gap:5px}
+.sb-item.ok{color:var(--green)}.sb-item.err{color:var(--red)}.sb-item.warn{color:var(--amber)}
+.sb-right{margin-left:auto}
 
-  /* ── STATUSBAR ── */
-  #statusbar {
-    display: flex; align-items: center; gap: 16px;
-    padding: 0 14px; height: 24px;
-    border-top: 1px solid var(--border);
-    background: var(--bg2); flex-shrink: 0;
-    font-size: 10px; color: var(--text-dim); letter-spacing: 0.04em;
-  }
-  #statusbar .sep { color: var(--border2); }
+/* MODAL */
+#modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:200;align-items:center;justify-content:center}
+#modal-bg.open{display:flex}
+#modal{background:var(--bg2);border:1px solid var(--border2);border-top:2px solid var(--green);width:min(660px,93vw);max-height:82vh;overflow-y:auto;padding:24px}
+#modal h2{color:var(--green);font-size:12px;letter-spacing:.1em;margin-bottom:18px}
+#modal h3{color:var(--amber);font-size:10px;letter-spacing:.08em;margin:16px 0 6px;text-transform:uppercase}
+#modal p,#modal li{font-size:11.5px;color:var(--text);line-height:1.75}
+#modal ul{margin-left:1.2rem;margin-top:4px}
+#modal code{background:var(--bg3);border:1px solid var(--border);padding:1px 5px;color:var(--amber);font-size:11px}
+#modal table{border-collapse:collapse;width:100%;margin:.6rem 0;font-size:11px}
+#modal th{background:var(--bg3);color:var(--green);border:1px solid var(--border);padding:5px 9px;text-align:left;font-size:10px;letter-spacing:.05em}
+#modal td{border:1px solid var(--border);padding:4px 9px;vertical-align:top}
+#modal-close{float:right;background:none;border:1px solid var(--border2);color:var(--text-dim);font-family:var(--mono);font-size:11px;padding:3px 10px;cursor:pointer}
+#modal-close:hover{color:var(--red);border-color:var(--red)}
 
-  /* ── HELP MODAL ── */
-  #modal-bg {
-    display: none; position: fixed; inset: 0;
-    background: rgba(0,0,0,0.82); z-index: 100;
-    align-items: center; justify-content: center;
-  }
-  #modal-bg.open { display: flex; }
-  #modal {
-    background: var(--bg2); border: 1px solid var(--border2);
-    border-top: 2px solid var(--green);
-    width: min(640px, 92vw); max-height: 80vh;
-    overflow-y: auto; padding: 24px;
-  }
-  #modal h2 { color: var(--green); font-size: 13px; letter-spacing: 0.1em; margin-bottom: 16px; }
-  #modal h3 { color: var(--amber); font-size: 11px; letter-spacing: 0.08em; margin: 14px 0 6px; text-transform: uppercase; }
-  #modal p, #modal li { font-size: 12px; color: var(--text); line-height: 1.7; }
-  #modal ul { margin-left: 1.2rem; }
-  #modal code { background: var(--bg3); border: 1px solid var(--border); padding: 1px 5px; color: var(--amber); font-size: 11px; }
-  #modal-close { float: right; background: none; border: 1px solid var(--border2); color: var(--text-dim); font-family: var(--mono); font-size: 11px; padding: 3px 10px; cursor: pointer; }
-  #modal-close:hover { color: var(--red); border-color: var(--red); }
+/* TOAST */
+#toast{position:fixed;bottom:36px;right:20px;background:var(--green);color:#000;font-family:var(--mono);font-size:11px;font-weight:700;padding:7px 15px;letter-spacing:.06em;opacity:0;pointer-events:none;transition:opacity .2s;z-index:300}
+#toast.show{opacity:1}
 
-  /* ── ABOUT TAB ── */
-  #about-panel {
-    display: none; flex: 1; overflow-y: auto;
-    padding: 32px 40px; background: var(--bg);
-    font-family: var(--mono);
-  }
-  #about-panel.visible { display: block; }
-  #about-panel h1 { color: var(--green); font-size: 22px; letter-spacing: 0.06em; margin-bottom: 4px; }
-  #about-panel .sub { color: var(--text-dim); font-size: 11px; margin-bottom: 32px; }
-  #about-panel h2 { color: var(--amber); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; margin: 24px 0 10px; }
-  #about-panel p, #about-panel li { font-size: 12px; color: var(--text); line-height: 1.8; }
-  #about-panel ul { margin-left: 1.2rem; }
-  #about-panel code { background: var(--bg3); border: 1px solid var(--border); padding: 1px 5px; color: var(--amber); }
-  #about-panel .stack-row { display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0; }
-  #about-panel .tag { border: 1px solid var(--border2); padding: 3px 10px; font-size: 10px; color: var(--text-dim); letter-spacing: 0.05em; }
+/* ABOUT */
+#about{display:none;flex:1;overflow-y:auto;padding:36px 44px;background:var(--bg);font-family:var(--mono)}
+#about.visible{display:block}
+#about h1{color:var(--green);font-size:20px;letter-spacing:.06em;margin-bottom:3px}
+#about .sub{color:var(--text-dim);font-size:10px;margin-bottom:28px}
+#about h2{color:var(--amber);font-size:10px;letter-spacing:.1em;text-transform:uppercase;margin:22px 0 8px;border-bottom:1px solid var(--border);padding-bottom:4px}
+#about p,#about li{font-size:12px;color:var(--text);line-height:1.85}
+#about ul{margin-left:1.2rem}
+#about code{background:var(--bg3);border:1px solid var(--border);padding:1px 5px;color:var(--amber);font-size:11px}
+#about .tags{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+#about .tag{border:1px solid var(--border2);padding:3px 10px;font-size:10px;color:var(--text-dim)}
+.issue-box{background:var(--bg2);border:1px solid var(--border);border-left:3px solid var(--amber);padding:12px 14px;margin:10px 0;font-size:11.5px}
+.issue-box .issue-title{color:var(--amber);font-size:10px;letter-spacing:.06em;margin-bottom:6px}
+.issue-box code{font-size:11px}
 
-  /* ── COPY TOAST ── */
-  #toast {
-    position: fixed; bottom: 40px; right: 24px;
-    background: var(--green); color: #000;
-    font-family: var(--mono); font-size: 11px; font-weight: 700;
-    padding: 8px 16px; letter-spacing: 0.06em;
-    opacity: 0; pointer-events: none;
-    transition: opacity 0.2s;
-  }
-  #toast.show { opacity: 1; }
+@media print{
+  body::before{display:none}
+  #topbar,#toolbar,#sbar,#panels>.panel:first-child{display:none}
+  #panels{display:block}
+  .panel+.panel{border:none}
+  #out{color:#111;background:#fff;padding:0}
+  #out h1,#out h2,#out h3{color:#000}
+  #out th{background:#eee;color:#000}
+  #out td{border-color:#ccc}
+  #out .katex-display{background:#f8f8f8;border-color:#ccc}
+  #out code{background:#f4f4f4;color:#333}
+}
 </style>
 </head>
 <body>
 
-<!-- TOPBAR -->
 <div id="topbar">
-  <div id="logo">SCIRENDER <span>v1.0 / scientific notation renderer</span></div>
+  <div id="logo">SCIRENDER <small>v2.0</small></div>
   <div id="nav">
-    <button class="nav-btn active" id="tab-editor" onclick="switchTab('editor')">[ editor ]</button>
-    <button class="nav-btn" id="tab-about" onclick="switchTab('about')">[ about ]</button>
+    <button class="nav-btn active" id="tab-ed" onclick="tab('ed')">[ editor ]</button>
+    <button class="nav-btn" id="tab-ab" onclick="tab('ab')">[ about ]</button>
   </div>
-  <div id="status-bar">
-    <span><span class="status-dot"></span>KATEX READY</span>
-    <span id="sb-time"></span>
-  </div>
+  <div id="clock"><span class="dot"></span><span id="clk"></span></div>
 </div>
 
-<!-- APP -->
-<div id="app">
+<div id="shell">
 
-  <!-- TOOLBAR -->
   <div id="toolbar">
-    <button class="tb-btn accent" onclick="loadSample()">⬇ load sample</button>
+    <button class="tb-btn go" onclick="loadSample()">⬇ load sample</button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn warn" onclick="loadProblematic()">⬇ load IS800 doc</button>
     <div class="tb-sep"></div>
     <button class="tb-btn" onclick="clearAll()">✕ clear</button>
-    <button class="tb-btn" onclick="copyOutput()">⎘ copy rendered html</button>
-    <button class="tb-btn" onclick="printPage()">⎙ print / save pdf</button>
+    <button class="tb-btn" onclick="copyHTML()">⎘ copy html</button>
+    <button class="tb-btn" onclick="window.print()">⎙ print</button>
     <div class="tb-sep"></div>
-    <button class="tb-btn" onclick="toggleModal()">? syntax guide</button>
-    <div id="char-count">0 chars · 0 lines</div>
+    <button class="tb-btn" onclick="openModal()">? syntax</button>
+    <div id="pre-toggle">
+      <label><span style="color:var(--amber)">auto-fix math</span>
+        <label class="switch"><input type="checkbox" id="preproc" checked onchange="render()"><span class="slider"></span></label>
+      </label>
+      <span id="fix-count" style="color:var(--green-dim)"></span>
+    </div>
   </div>
 
-  <!-- PANELS -->
   <div id="panels">
 
-    <!-- INPUT -->
-    <div class="panel">
-      <div class="panel-header">
-        <span class="panel-label">▸ input — paste llm output</span>
-        <span class="panel-badge">raw text</span>
+    <!-- INPUT PANEL -->
+    <div class="panel" style="max-width:50%">
+      <div class="panel-hdr">
+        <span class="panel-label">▸ input</span>
+        <div class="panel-badges">
+          <span class="badge" id="b-chars">0 chars</span>
+          <span class="badge" id="b-lines">0 lines</span>
+        </div>
       </div>
-      <textarea id="input-area" placeholder="Paste your LLM output here.
-Use $...$ for inline math and $$...$$ for block math.
-Markdown (bold, lists, headings) is supported.
-Chemical formulas: $\ce{H2SO4}$"></textarea>
+      <textarea id="inp" placeholder="Paste LLM output here.
+
+Supports:
+  $inline math$  and  $$block math$$
+  \ce{chemical formulas}
+  Markdown: **bold**, # headings, tables
+
+Auto-fix math ON: also detects un-delimited
+LaTeX like \frac{a}{b} and wraps it automatically."></textarea>
     </div>
 
-    <!-- OUTPUT -->
-    <div class="panel">
-      <div class="panel-header">
+    <!-- OUTPUT PANEL — split into rendered + pre-view tabs -->
+    <div class="panel" style="flex:1.2">
+      <div class="panel-hdr">
         <span class="panel-label">▸ rendered output</span>
-        <span class="panel-badge live">● live</span>
+        <div class="panel-badges">
+          <span class="badge green" id="b-live">● live</span>
+          <span class="badge amber" id="b-mathcount"></span>
+          <span class="badge blue" id="b-preproc-view" style="cursor:pointer" onclick="togglePreView()">show preprocessed</span>
+        </div>
       </div>
-      <div id="preview-area">
-        <div class="empty-state" id="empty-state">
-          <div class="big">∑</div>
+      <div id="pre-view"></div>
+      <div id="out">
+        <div class="empty" id="empty">
+          <div class="sym">∑</div>
           <p>PASTE LLM OUTPUT ON THE LEFT</p>
-          <p>OR CLICK "LOAD SAMPLE" TO SEE A DEMO</p>
+          <p>OR CLICK "LOAD IS800 DOC" TO TEST</p>
         </div>
       </div>
     </div>
-
   </div>
 
-  <!-- ABOUT PANEL -->
-  <div id="about-panel">
-    <h1>SCIRENDER</h1>
-    <div class="sub">scientific notation renderer for llm output · built with katex + marked.js</div>
+  <div id="about" class=""></div>
 
-    <h2>what this does</h2>
-    <p>Paste raw output from any LLM (Claude, ChatGPT, Gemini, etc.) that contains scientific notation, math equations, or chemical formulas. SciRender parses the Markdown and renders all math using KaTeX — the same engine used by Khan Academy.</p>
-
-    <h2>supported notation</h2>
-    <ul>
-      <li>Inline math: <code>$E = mc^2$</code></li>
-      <li>Block/display math: <code>$$\int_0^\infty e^{-x}dx$$</code></li>
-      <li>Chemical formulas (mhchem): <code>$\ce{H2SO4 -> 2H+ + SO4^2-}$</code></li>
-      <li>Physics notation: tensors, bra-ket, operators, Greek letters</li>
-      <li>Full LaTeX math mode: fractions, matrices, limits, summations</li>
-      <li>Markdown: headings, bold, italic, lists, tables, code blocks</li>
-    </ul>
-
-    <h2>tech stack</h2>
-    <div class="stack-row">
-      <span class="tag">KaTeX 0.16.9</span>
-      <span class="tag">KaTeX mhchem</span>
-      <span class="tag">marked.js 9.1</span>
-      <span class="tag">IBM Plex Mono</span>
-      <span class="tag">zero dependencies</span>
-      <span class="tag">single html file</span>
-    </div>
-
-    <h2>how to use</h2>
-    <ul>
-      <li>Paste LLM output into the left panel — preview updates live.</li>
-      <li>Use "copy rendered html" to grab the HTML for embedding elsewhere.</li>
-      <li>Use "print / save pdf" to export a clean PDF of the rendered output.</li>
-      <li>Click "load sample" to see a structural engineering example.</li>
-    </ul>
-
-    <h2>build your own</h2>
-    <p>In React, use: <code>react-markdown</code> + <code>remark-math</code> + <code>rehype-katex</code> + <code>@mhchem/mhchem</code>. This single-file version is the vanilla HTML equivalent.</p>
-  </div>
-
-  <!-- STATUSBAR -->
-  <div id="statusbar">
-    <span id="sb-engine">ENGINE: KATEX + MHCHEM</span>
-    <span class="sep">|</span>
-    <span id="sb-mode">MODE: MARKDOWN+MATH</span>
-    <span class="sep">|</span>
-    <span id="sb-chars">CHARS: 0</span>
-    <span class="sep">|</span>
-    <span id="sb-lines">LINES: 0</span>
-    <span class="sep">|</span>
-    <span id="sb-status">READY</span>
+  <div id="sbar">
+    <div class="sb-item">ENGINE: KATEX 0.16 + MHCHEM</div>
+    <div class="sb-item" id="sb-pre">PREPROCESSOR: ON</div>
+    <div class="sb-item" id="sb-fixes">FIXES: 0</div>
+    <div class="sb-item" id="sb-math">MATH BLOCKS: 0</div>
+    <div class="sb-item sb-right" id="sb-status" class="ok">READY</div>
   </div>
 
 </div>
 
-<!-- HELP MODAL -->
+<!-- MODAL -->
 <div id="modal-bg" onclick="closeModalBg(event)">
-  <div id="modal">
-    <button id="modal-close" onclick="toggleModal()">[ close ]</button>
-    <h2>// SYNTAX REFERENCE</h2>
+<div id="modal">
+  <button id="modal-close" onclick="closeModal()">[ close ]</button>
+  <h2>// SYNTAX REFERENCE + AUTO-FIX GUIDE</h2>
 
-    <h3>Inline Math</h3>
-    <p>Wrap with single dollar signs: <code>$E = mc^2$</code> → renders inline with text.</p>
+  <h3>What "Auto-fix Math" Does</h3>
+  <p>Many LLM outputs (and pasted documents) contain LaTeX math without <code>$...$</code> delimiters. The preprocessor detects these patterns and wraps them automatically before KaTeX renders.</p>
 
-    <h3>Block / Display Math</h3>
-    <p>Wrap with double dollar signs on their own line:</p>
-    <ul><li><code>$$\frac{d}{dx}\left(x^n\right) = nx^{n-1}$$</code></li></ul>
+  <h3>Patterns Auto-detected</h3>
+  <table>
+    <tr><th>Pattern</th><th>Example (raw)</th><th>Becomes</th></tr>
+    <tr><td>Greek letters</td><td>\gamma_f, \epsilon, \mu</td><td>$\gamma_f$</td></tr>
+    <tr><td>Fractions</td><td>\frac{a}{b}</td><td>$\frac{a}{b}$</td></tr>
+    <tr><td>Subscript/superscript</td><td>T_{dg}, f_y, 10^5</td><td>$T_{dg}$</td></tr>
+    <tr><td>Math operators</td><td>\sqrt{x}, \approx, \geq</td><td>$\sqrt{x}$</td></tr>
+    <tr><td>Display equations</td><td>T_{dg} = \frac{...}{...}</td><td>$$T_{dg} = ...$$</td></tr>
+    <tr><td>Units in text</td><td>7850 kg/m^3</td><td>$7850\text{ kg/m}^3$</td></tr>
+  </table>
 
-    <h3>Chemical Formulas (mhchem)</h3>
-    <ul>
-      <li><code>$\ce{H2O}$</code> → water</li>
-      <li><code>$\ce{H2SO4 -> 2H+ + SO4^{2-}}$</code> → dissociation</li>
-      <li><code>$\ce{^{226}_{88}Ra}$</code> → isotope notation</li>
-    </ul>
+  <h3>Inline Math (always works)</h3>
+  <p>Wrap with <code>$...$</code>: <code>$E = mc^2$</code></p>
 
-    <h3>Common LaTeX Symbols</h3>
-    <ul>
-      <li>Greek: <code>\alpha \beta \gamma \delta \lambda \mu \sigma \omega</code></li>
-      <li>Operators: <code>\frac{a}{b} \sqrt{x} \sum_{i=0}^n \int_0^\infty</code></li>
-      <li>Relations: <code>\approx \leq \geq \neq \implies \equiv</code></li>
-      <li>Physics: <code>\hbar \nabla \partial \vec{F} \hat{x}</code></li>
-      <li>Brackets: <code>\left( \right) \left[ \right] \langle \rangle</code></li>
-    </ul>
+  <h3>Block / Display Math</h3>
+  <p>Wrap with <code>$$...$$</code> on its own line.</p>
 
-    <h3>Markdown</h3>
-    <ul>
-      <li><code>**bold**</code>, <code>*italic*</code>, <code>`code`</code></li>
-      <li><code># H1</code>, <code>## H2</code>, <code>### H3</code></li>
-      <li><code>* item</code> or <code>- item</code> for bullet lists</li>
-      <li><code>1. item</code> for numbered lists</li>
-      <li><code>---</code> for horizontal rule</li>
-    </ul>
-  </div>
+  <h3>Chemical Formulas</h3>
+  <ul>
+    <li><code>$\ce{H2SO4 -> 2H+ + SO4^{2-}}$</code></li>
+    <li><code>$\ce{Fe + O2 -> Fe2O3}$</code></li>
+  </ul>
+
+  <h3>Common LaTeX</h3>
+  <ul>
+    <li>Greek: <code>\alpha \beta \gamma \delta \sigma \omega \epsilon \mu</code></li>
+    <li>Math: <code>\frac{a}{b} \sqrt{x} \sum_{i}^{n} \int_0^\infty \approx \leq \geq \implies</code></li>
+    <li>Physics: <code>\hbar \nabla \partial \vec{F} \hat{x} \langle \rangle</code></li>
+  </ul>
+</div>
 </div>
 
-<!-- TOAST -->
-<div id="toast">HTML COPIED</div>
+<div id="toast">COPIED</div>
 
 <script>
-const SAMPLE = `Here is a custom mock Midsem paper designed around your exact syllabus (welding only for connections) and the most frequent questions from the 2021–2025 papers.
-Let's solve them one by one, starting with your highest priority.
+// ─── SAMPLE DATA ────────────────────────────────────────────────────────────
+const SAMPLE_BASIC = `## Mock Q1: Welded Beam-Column Joint
 
-## Mock Q1: Welded Beam-Column Joint (Priority 1)
+**Question:** Design a welded connection (Beam: ISMB 350, $b_f=140$ mm, $t_f=14.2$ mm; Column: ISWB 500) to transfer a factored moment of 52 kN-m and shear of 165 kN.
 
-This is based directly on Q5 from your 2025 paper.
+**Weld capacity per mm** for field weld ($\\gamma_{mw} = 1.5$):
 
-**Question:** Design a welded connection for a beam-column joint (Beam: ISMB 350 with $b_f=140$ mm, $t_f=14.2$ mm; Column: ISWB 500) to transfer a factored bending moment of 52 kN-m and a factored shear force of 165 kN. Use field welds.
+$$f_w = \\frac{f_u \\times 0.7s}{\\sqrt{3} \\times \\gamma_{mw}} = \\frac{410 \\times 0.7s}{\\sqrt{3} \\times 1.5} = 110.47s \\text{ N/mm}$$
 
-**Direct Solution:** The golden rule here is: Flanges take the moment, the web takes the shear. For a field weld, the partial safety factor $\\gamma_{mw}$ is 1.5. The capacity of an '$s$' mm weld per mm length is $\\frac{410 \\times 0.7 \\times s}{\\sqrt{3} \\times 1.5} = 110.47 \\times s$ N/mm.
+### Step 1: Flange Welds (Moment)
 
-### Step 1: Flange Welds (For Moment)
+* $F = M/D = (52 \\times 10^6)/350 = 148{,}571$ N
+* Total length $= 2 \\times 140 = 280$ mm
+* Required $s$: $148{,}571 = 280 \\times 110.47 \\times s \\implies s = 4.8$ mm → **Provide 5 mm**
 
-Convert the moment into a direct tension/compression force on the flanges:
+### Step 2: Web Welds (Shear)
 
-* $F = M / \\text{Depth} = (52 \\times 10^6 \\text{ N-mm}) / 350 \\text{ mm} = 148.57 \\text{ kN}$
-* Total weld length (top + bottom flange): $140 \\text{ mm} \\times 2 = 280 \\text{ mm}$
-* Required weld size $s$: $148{,}570 \\text{ N} = 280 \\times 110.47 \\times s \\implies s = 4.8 \\text{ mm}$
-* **Provide a 5 mm fillet weld at the flanges.**
+* Available depth $= 350 - 2(14.2) = 321.6$ mm, total length $= 643.2$ mm
+* $165{,}000 = 643.2 \\times 110.47 \\times s \\implies s = 2.3$ mm → **Provide 5 mm** (codal minimum)`;
 
-### Step 2: Web Welds (For Shear)
+// The IS800 doc (raw, un-delimited — to demonstrate auto-fix)
+const SAMPLE_IS800 = `# Comprehensive Solutions: Mid-Semester Examination for Structural Steel Design (IS 800:2007)
 
-The web handles the 165 kN shear force.
+## 1. Examination Overview and Fundamental Scope
 
-* Available depth for vertical web weld: $\\approx 350 - 2(14.2) = 321.6 \\text{ mm}$
-* Total length (both sides): $2 \\times 321.6 = 643.2 \\text{ mm}$
-* Required weld size $s$: $165{,}000 \\text{ N} = 643.2 \\times 110.47 \\times s \\implies s = 2.3 \\text{ mm}$
-* **Provide a nominal 5 mm fillet weld along the web** (satisfying codal minimums).
+As a primary document for the Indian construction industry, IS 800:2007 serves as the "Basic Code" for general steel construction.
+
+### Scope of Application (Section 1.1)
+
+**Applicable To:**
+* General structural steelwork using hot-rolled sections.
+* Fastened connections (Bolting, Riveting, Welding).
+* Seismic design of steel frames (specifically Section 12).
+
+**Excluded (Governed by Separate Standards):**
+* Cold-formed light gauge steel sections (IS 801).
+* Specialized structures: Bridges, chimneys, cranes, tanks, and silos.
+* Tubular structures (IS 806).
 
 ---
 
-That secures a solid chunk of marks. The general weld capacity formula is:
+## 2. Part A: Load Combinations and Partial Safety Factors
 
-$$f_w = \\frac{f_u \\times 0.7s}{\\sqrt{3} \\times \\gamma_{mw}}$$
+Design loads are determined by multiplying characteristic loads by partial safety factors (\gamma_f) per Section 3.5.1 and Table 4.
 
-Where $f_u = 410$ MPa for E250 steel and $\\gamma_{mw} = 1.5$ for field welds.
+**Load Combination Table: Partial Safety Factors (\gamma_f)**
 
-Chemical example: Steel is primarily $\\ce{Fe}$ with carbon $\\ce{C}$, and rust forms as $\\ce{4Fe + 3O2 -> 2Fe2O3}$.`;
+| Load Combination | DL | LL | WL/EL |
+|---|---|---|---|
+| Dead + Imposed | 1.5 | 1.5 | — |
+| Dead + Wind/Earthquake | 1.5 (or 0.9*) | — | 1.5 |
+| Dead + Imposed + Wind/Earthquake | 1.2 | 1.2 | 0.6 |
 
+*0.9 factor used when checking stability against overturning.
+
+**Permissible Stress Increase (Section 11):** When wind or seismic loads are combined, permissible stresses may be increased by 33%.
+
+---
+
+## 3. Part B: Classification of Cross-Sections
+
+Section classification depends on the width-to-thickness ratio and the factor \epsilon = \sqrt{250/f_y}.
+
+| Class | Name | Behaviour |
+|---|---|---|
+| 1 | Plastic | Can form plastic hinge; rotation capacity for plastic analysis |
+| 2 | Compact | Develops full M_p but no rotation capacity |
+| 3 | Semi-compact | Extreme fibre reaches f_y; limited to elastic moment M_e |
+| 4 | Slender | Local buckling before yielding |
+
+### Physical Properties of Structural Steel (Section 2.2.4)
+
+| Property | Symbol | Value |
+|---|---|---|
+| Unit Mass | \rho | 7850 kg/m^3 |
+| Modulus of Elasticity | E | 2.0 \times 10^5 N/mm^2 |
+| Poisson's Ratio | \mu | 0.3 |
+| Modulus of Rigidity | G | 0.769 \times 10^5 N/mm^2 |
+| Thermal Expansion | \alpha_1 | 12 \times 10^{-6} /°C |
+
+---
+
+## 4. Part C: Design of Tension Members
+
+**Scenario:** ISA 100 x 75 x 8 mm angle (f_y = 250 MPa, f_u = 410 MPa), connected by longer leg using three 20 mm bolts (d_0 = 22 mm). A_g = 1336 mm^2.
+
+### Failure Mode 1 — Yielding of Gross Section (Clause 6.2)
+
+$$T_{dg} = \\frac{A_g f_y}{\\gamma_{m0}} = \\frac{1336 \\times 250}{1.1} = 303.6 \\text{ kN}$$
+
+### Failure Mode 2 — Rupture of Net Section (Clause 6.3.3)
+
+For an angle connected by one leg:
+
+$$T_{dn} = \\frac{0.9 A_{nc} f_u}{\\gamma_{m1}} + \\frac{\\beta A_{go} f_y}{\\gamma_{m0}}$$
+
+Where:
+* A_{nc} = (100 - 22 - 8/2) \times 8 = 592 mm^2 (net area, connected leg)
+* A_{go} = (75 - 8/2) \times 8 = 568 mm^2 (gross area, outstanding leg)
+* \beta = 1.4 - 0.076(w/t)(f_y/f_u)(b_s/L_c) = 0.89 (checked: 0.7 \leq \beta \leq 0.96)
+
+$$T_{dn} = \\frac{0.9 \\times 592 \\times 410}{1.25} + \\frac{0.89 \\times 568 \\times 250}{1.1} = 174.5 + 114.9 = 289.4 \\text{ kN}$$
+
+### Failure Mode 3 — Block Shear (Clause 6.4.1)
+
+T_{db} \approx 275 kN (governs for this geometry).
+
+**Design Tensile Strength:** T_d = min(303.6, 289.4, 275) = **275 kN** (Block Shear governs).
+
+---
+
+## 5. Part D: Connections
+
+### Minimum Fillet Weld Size (Table 21)
+
+| Thickness of Thicker Part (mm) | Min Size (mm) |
+|---|---|
+| Up to 10 | 3 |
+| Over 10 to 20 | 5 |
+| Over 20 to 32 | 6 |
+| Over 32 to 50 | 8 (first run) / 10 (min) |
+
+---
+
+## 6. Part E: Fire and Seismic
+
+**Fire Resistance (Section 16):** For temperatures exceeding 215°C, yield stress f_y and modulus E must be reduced per Figure 24. At 600°C, f_y drops to 47% of its room-temperature value.
+
+**Response Reduction Factors (Table 23):**
+* OCBF: R = 4.0
+* SMF: R = 5.0
+
+Special Moment Frames (SMF) must use E250B steel with inelastic joint rotation capacity of 0.04 radians (Section 12.11).`;
+
+// ─── PREPROCESSOR ───────────────────────────────────────────────────────────
+// Wraps un-delimited LaTeX math patterns in $...$ or $$...$$
+function preprocess(text) {
+  if (!document.getElementById('preproc').checked) return { out: text, fixes: 0 };
+  let out = text;
+  let fixes = 0;
+
+  // Patterns that should NOT be touched (already in $...$)
+  // Strategy: we tokenise, skip already-delimited, process rest
+
+  // Split into segments: already-math vs plain text
+  const parts = [];
+  const mathRe = /(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$)/g;
+  let last = 0, m;
+  while ((m = mathRe.exec(out)) !== null) {
+    if (m.index > last) parts.push({ t: 'text', s: out.slice(last, m.index) });
+    parts.push({ t: 'math', s: m[0] });
+    last = m.index + m[0].length;
+  }
+  if (last < out.length) parts.push({ t: 'text', s: out.slice(last) });
+
+  const processed = parts.map(p => {
+    if (p.t === 'math') return p.s;
+    let s = p.s;
+
+    // 1. Standalone equation lines: word = \frac or word = value with LaTeX
+    s = s.replace(/^([ \t]*)([A-Za-z_][\w{}^_]*\s*=\s*(?:\\frac|\\sqrt|\\sum|\\int|\\prod)[\s\S]*?)$/gm, (_, indent, expr) => {
+      fixes++;
+      return indent + '$$' + expr.trim() + '$$';
+    });
+
+    // 2. \frac, \sqrt, \sum, \int, \prod not yet wrapped
+    s = s.replace(/(?<!\$)(\\(?:frac|sqrt|sum|int|prod|lim|oint)\{[^}]*\}(?:\{[^}]*\})?(?:\^[{^\w]*}?)?(?:_[{_\w]*}?)*)(?!\$)/g, (m2) => {
+      fixes++;
+      return '$' + m2 + '$';
+    });
+
+    // 3. Greek letters standalone or in expressions
+    s = s.replace(/(?<!\$|\\)\\(alpha|beta|gamma|delta|epsilon|zeta|eta|theta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Upsilon|Phi|Psi|Omega)(?:_\{[^}]+\}|_[a-zA-Z0-9]|\^\{[^}]+\}|\^[a-zA-Z0-9])?/g, (m2) => {
+      fixes++;
+      return '$' + m2 + '$';
+    });
+
+    // 4. Subscript/superscript variable expressions: X_{abc}, f_y, T_{dg}, M_p etc
+    s = s.replace(/(?<!\$)(?<![a-zA-Z\\])((?:[A-Za-z]{1,4})(?:_\{[^}$\n]+\}|_[a-zA-Z0-9])(?:\^\{[^}$\n]+\}|\^[a-zA-Z0-9])?)(?![a-zA-Z$])/g, (m2, expr) => {
+      // Only wrap if it looks like a variable (not common English word fragments)
+      if (/^(and|the|for|not|are|but|its|can|may|use|per|any|all|non|two|our|one)$/i.test(expr.replace(/_.*/, ''))) return m2;
+      if (expr.length < 2) return m2;
+      fixes++;
+      return '$' + expr + '$';
+    });
+
+    // 5. Superscripts with numbers: 10^5, 10^{-6}, m^2, m^3, N/mm^2
+    s = s.replace(/(?<!\$)(\b[\w]+\^(?:\{[^}$\n]+\}|[0-9\-+]+))/g, (m2) => {
+      if (/^\$/.test(m2)) return m2;
+      fixes++;
+      return '$' + m2 + '$';
+    });
+
+    // 6. Math relations standing alone: \approx, \leq, \geq, \implies, \neq, \times, \pm
+    s = s.replace(/(?<!\$)(\\(?:approx|leq|geq|neq|implies|equiv|times|pm|mp|cdot|infty|partial|nabla|hbar))(?!\$)/g, (m2) => {
+      fixes++;
+      return '$' + m2 + '$';
+    });
+
+    // 7. Units in table cells: value unit^exp like "7850 kg/m^3", "2.0 × 10^5 N/mm^2"
+    s = s.replace(/(?<!\$)(\d[\d,\.]*\s*(?:×|x|\\\times)\s*10\^\{?[\-+]?\d+\}?(?:\s*[A-Za-z/²³]+)?)/g, (m2) => {
+      fixes++;
+      return '$' + m2.replace(/×/g, '\\times').replace(/x\s*(?=10)/, '\\times ') + '$';
+    });
+
+    return s;
+  });
+
+  return { out: processed.join(''), fixes };
+}
+
+// ─── RENDER ──────────────────────────────────────────────────────────────────
 let appReady = false;
+let lastFixes = 0;
+let preViewVisible = false;
 
 function initApp() {
   appReady = true;
-  const inp = document.getElementById('input-area');
-  inp.addEventListener('input', () => { render(); updateCounts(); });
-  updateCounts();
-  updateTime();
-  setInterval(updateTime, 1000);
+  document.getElementById('inp').addEventListener('input', () => { render(); updateCounts(); });
+  updateCounts(); updateClock();
+  setInterval(updateClock, 1000);
+  setStatus('READY', 'ok');
 }
 
 function render() {
-  const raw = document.getElementById('input-area').value;
-  const preview = document.getElementById('preview-area');
-  const empty = document.getElementById('empty-state');
+  const raw = document.getElementById('inp').value;
+  const out = document.getElementById('out');
+  const preV = document.getElementById('pre-view');
+
   if (!raw.trim()) {
-    preview.innerHTML = '';
-    preview.appendChild(empty);
-    document.getElementById('sb-status').textContent = 'READY';
+    out.innerHTML = document.getElementById('empty').outerHTML || '<div class="empty"><div class="sym">∑</div><p>PASTE LLM OUTPUT ON THE LEFT</p></div>';
+    preV.innerHTML = '';
+    updateMathBadge(0); updateFixBadge(0);
+    setStatus('READY', 'ok');
     return;
   }
-  try {
-    document.getElementById('sb-status').textContent = 'RENDERING...';
-    preview.innerHTML = marked.parse(raw);
-    if (appReady) {
-      renderMathInElement(preview, {
-        delimiters: [
-          {left:'$$', right:'$$', display:true},
-          {left:'$', right:'$', display:false},
-          {left:'\\[', right:'\\]', display:true},
-          {left:'\\(', right:'\\)', display:false}
-        ],
-        throwOnError: false,
-        errorColor: '#ff4444'
-      });
-    }
-    document.getElementById('sb-status').textContent = 'OK';
-  } catch(e) {
-    document.getElementById('sb-status').textContent = 'ERROR';
+
+  setStatus('RENDERING…', 'warn');
+
+  const { out: processed, fixes } = preprocess(raw);
+  lastFixes = fixes;
+
+  // Show in pre-view
+  if (preViewVisible) {
+    preV.innerHTML = processed
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/(\$\$[\s\S]*?\$\$)/g, '<span class="hi-block">$1</span>')
+      .replace(/(\$[^$\n]+?\$)/g, '<span class="hi-math">$1</span>');
   }
+
+  const html = marked.parse(processed);
+  out.innerHTML = html;
+
+  if (appReady) {
+    renderMathInElement(out, {
+      delimiters: [
+        { left:'$$', right:'$$', display:true },
+        { left:'$', right:'$', display:false },
+        { left:'\\[', right:'\\]', display:true },
+        { left:'\\(', right:'\\)', display:false }
+      ],
+      throwOnError: false,
+      errorColor: '#ff4444'
+    });
+  }
+
+  const mathCount = (out.querySelectorAll('.katex').length);
+  updateMathBadge(mathCount);
+  updateFixBadge(fixes);
+  setStatus('OK', 'ok');
+
+  document.getElementById('sb-pre').textContent = 'PREPROCESSOR: ' + (document.getElementById('preproc').checked ? 'ON' : 'OFF');
+}
+
+function togglePreView() {
+  preViewVisible = !preViewVisible;
+  const pv = document.getElementById('pre-view');
+  const out = document.getElementById('out');
+  const btn = document.getElementById('b-preproc-view');
+  if (preViewVisible) {
+    pv.style.display = 'block';
+    out.style.display = 'none';
+    btn.textContent = 'show rendered';
+    render();
+  } else {
+    pv.style.display = 'none';
+    out.style.display = 'block';
+    btn.textContent = 'show preprocessed';
+    render();
+  }
+}
+
+function updateMathBadge(n) {
+  const b = document.getElementById('b-mathcount');
+  b.textContent = n ? n + ' math blocks' : '';
+  b.style.display = n ? '' : 'none';
+  document.getElementById('sb-math').textContent = 'MATH BLOCKS: ' + n;
+}
+
+function updateFixBadge(n) {
+  document.getElementById('fix-count').textContent = n ? '+' + n + ' auto-fixes' : '';
+  document.getElementById('sb-fixes').textContent = 'FIXES: ' + n;
 }
 
 function updateCounts() {
-  const v = document.getElementById('input-area').value;
-  const chars = v.length;
-  const lines = v ? v.split('\n').length : 0;
-  document.getElementById('char-count').textContent = chars + ' chars · ' + lines + ' lines';
-  document.getElementById('sb-chars').textContent = 'CHARS: ' + chars;
-  document.getElementById('sb-lines').textContent = 'LINES: ' + lines;
+  const v = document.getElementById('inp').value;
+  document.getElementById('b-chars').textContent = v.length + ' chars';
+  document.getElementById('b-lines').textContent = (v ? v.split('\n').length : 0) + ' lines';
 }
 
-function loadSample() {
-  document.getElementById('input-area').value = SAMPLE;
-  render(); updateCounts();
+function setStatus(txt, cls) {
+  const el = document.getElementById('sb-status');
+  el.textContent = txt;
+  el.className = 'sb-item sb-right ' + cls;
 }
 
-function clearAll() {
-  document.getElementById('input-area').value = '';
-  render(); updateCounts();
-}
+function loadSample() { document.getElementById('inp').value = SAMPLE_BASIC; render(); updateCounts(); }
+function loadProblematic() { document.getElementById('inp').value = SAMPLE_IS800; render(); updateCounts(); }
+function clearAll() { document.getElementById('inp').value = ''; render(); updateCounts(); }
 
-function copyOutput() {
-  const html = document.getElementById('preview-area').innerHTML;
-  navigator.clipboard.writeText(html).then(() => {
+function copyHTML() {
+  navigator.clipboard.writeText(document.getElementById('out').innerHTML).then(() => {
     const t = document.getElementById('toast');
+    t.textContent = 'HTML COPIED';
     t.classList.add('show');
     setTimeout(() => t.classList.remove('show'), 1800);
   });
 }
 
-function printPage() {
-  const content = document.getElementById('preview-area').innerHTML;
-  const win = window.open('', '_blank');
-  win.document.write(`<!DOCTYPE html><html><head><title>SciRender Export</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
-    <style>
-      body{font-family:Georgia,serif;max-width:720px;margin:40px auto;padding:0 24px;color:#111;line-height:1.8}
-      h1,h2,h3{font-family:monospace;color:#000}
-      .katex-display{margin:1rem 0;padding:10px;background:#f6f6f6;border-left:3px solid #888;overflow-x:auto}
-      pre{background:#f6f6f6;padding:12px;border-left:3px solid #ccc;overflow-x:auto}
-      code{background:#f0f0f0;padding:1px 4px;font-size:12px}
-      li::marker{color:#333}
-    </style></head><body>${content}</body></html>`);
-  win.document.close();
-  setTimeout(() => { win.print(); }, 400);
-}
+function openModal() { document.getElementById('modal-bg').classList.add('open'); }
+function closeModal() { document.getElementById('modal-bg').classList.remove('open'); }
+function closeModalBg(e) { if (e.target === document.getElementById('modal-bg')) closeModal(); }
 
-function toggleModal() {
-  document.getElementById('modal-bg').classList.toggle('open');
-}
-function closeModalBg(e) {
-  if (e.target === document.getElementById('modal-bg')) toggleModal();
-}
-
-function switchTab(tab) {
-  const editorPanels = document.getElementById('panels');
-  const toolbar = document.getElementById('toolbar');
-  const about = document.getElementById('about-panel');
+function tab(t) {
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-  if (tab === 'editor') {
-    editorPanels.style.display = 'flex';
+  document.getElementById('tab-' + t).classList.add('active');
+  const shell = document.getElementById('shell');
+  const about = document.getElementById('about');
+  const panels = document.getElementById('panels');
+  const toolbar = document.getElementById('toolbar');
+  const sbar = document.getElementById('sbar');
+  if (t === 'ed') {
+    panels.style.display = 'flex';
     toolbar.style.display = 'flex';
+    sbar.style.display = 'flex';
     about.classList.remove('visible');
-    document.getElementById('tab-editor').classList.add('active');
   } else {
-    editorPanels.style.display = 'none';
+    panels.style.display = 'none';
     toolbar.style.display = 'none';
+    sbar.style.display = 'none';
     about.classList.add('visible');
-    document.getElementById('tab-about').classList.add('active');
+    buildAbout();
   }
 }
 
-function updateTime() {
-  const now = new Date();
-  document.getElementById('sb-time').textContent =
-    now.toTimeString().slice(0,8);
+function buildAbout() {
+  const el = document.getElementById('about');
+  if (el.innerHTML.trim()) return;
+  el.innerHTML = `
+    <h1>SCIRENDER v2</h1>
+    <div class="sub">scientific notation renderer for llm output · katex + mhchem + smart preprocessor</div>
+
+    <h2>what's new in v2</h2>
+    <p>v2 adds a <strong>smart math preprocessor</strong> that detects un-delimited LaTeX expressions in pasted text and wraps them automatically before KaTeX renders. This handles the common case where documents (like IS 800 study notes) contain proper LaTeX syntax but without the <code>$...$</code> delimiters.</p>
+
+    <h2>the core problem it solves</h2>
+    <div class="issue-box">
+      <div class="issue-title">BEFORE (raw document text)</div>
+      <code>\rho = 7850 kg/m^3</code> — KaTeX never sees this, renders as plain text
+    </div>
+    <div class="issue-box">
+      <div class="issue-title">AFTER (preprocessor output)</div>
+      <code>$\rho$ = 7850 $\text{kg/m}^3$</code> — KaTeX renders correctly
+    </div>
+
+    <h2>tech stack</h2>
+    <div class="tags">
+      <span class="tag">KaTeX 0.16.9</span>
+      <span class="tag">KaTeX mhchem</span>
+      <span class="tag">marked.js 9.1</span>
+      <span class="tag">IBM Plex Mono</span>
+      <span class="tag">zero npm deps</span>
+      <span class="tag">single html file</span>
+    </div>
+
+    <h2>react equivalent</h2>
+    <p>In a React project: <code>react-markdown</code> + <code>remark-math</code> + <code>rehype-katex</code> + <code>@mhchem/mhchem</code>. Write the preprocessor as a string transform before passing to <code>ReactMarkdown</code>.</p>
+
+    <h2>limitations</h2>
+    <ul>
+      <li>The auto-fix heuristic can over-wrap in some edge cases — use "show preprocessed" view to inspect.</li>
+      <li>Very complex nested LaTeX (multi-line matrices, align environments) still needs manual <code>$$...$$</code> delimiters.</li>
+      <li>Table cells with LaTeX need proper Markdown table syntax (<code>| col | col |</code>) to render.</li>
+    </ul>
+  `;
+}
+
+function updateClock() {
+  document.getElementById('clk').textContent = new Date().toTimeString().slice(0, 8);
 }
 </script>
 </body>
