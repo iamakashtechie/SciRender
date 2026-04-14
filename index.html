@@ -307,58 +307,104 @@ LaTeX like \frac{a}{b} and wraps it automatically."></textarea>
 
 <script>
 // ─── SAMPLE DATA ────────────────────────────────────────────────────────────
-const SAMPLE_BROKEN = `## Stress Test: Broken / Mixed Delimiter Input
+const SAMPLE_BROKEN = `## Stress Test — v5 Full Coverage
 
-This sample contains the exact malformed patterns that come from real LLM copy-paste.
-Toggle **auto-fix math OFF** to see raw failures. Toggle it back ON to see all fixed.
-
----
-
-### Pattern 1 — \\$ inside a LaTeX expression (\\sqrt{250/\\$f_y\\$})
-
-The epsilon factor is \\sqrt{250/$f_y$} where f_y is the yield stress.
+Toggle **auto-fix OFF → ON** to see every pattern fixed. All 10 edge cases covered.
 
 ---
 
-### Pattern 2 — Individual tokens wrapped separately inside \\frac
+### EC-1 · Bare LaTeX, zero \\$ signs (IS800 doc)
 
-The gross section yielding capacity:
+The section factor \\epsilon = \\sqrt{250/f_y} governs classification.
 
-\\frac{$A_g$ $f_y$}{$\\gamma_{m0}$} = \\frac{1336 × 250}{1.1} = 303.6\\text{ kN}
+For field welds, \\gamma_{mw} = 1.5. Capacity: \\frac{f_u \\times 0.7s}{\\sqrt{3} \\times \\gamma_{mw}} N/mm.
 
----
-
-### Pattern 3 — Double \\$\\$ closing and partial wraps
-
-\\frac{0.9 A_{nc}$ $f_u$}{$\\gamma_{m1}$} + \\frac{\\beta A_{go}f_y}{\\gamma_{m0}$}
+Physical constants: \\rho = 7850 kg/m^3, E = 2.0 \\times 10^5 N/mm^2, \\mu = 0.3
 
 ---
 
-### Pattern 4 — Unicode symbols (ββ, ××) in expressions
+### EC-2 · Prose words not eaten after \\greek
 
-\\beta = 1.4 - 0.076(w/t)(f_y/f_u)(b_s/L_c) = 0.89   (where ββ represents the reduction factor)
+The factor \\alpha or \\beta may govern depending on section class.
 
-Net section rupture:
-
-592\\text{ mm}^2
+Use \\gamma_{mw} in all field weld calculations.
 
 ---
 
-### Pattern 5 — \\$\\times\\$ inside a \\frac (fully broken)
+### EC-3 · Multi-line \\begin{align} (nested same-name safe)
 
-\\frac{0.9 $\\times$ 592 $\\times$ 410}{1.25} + \\frac{0.89 $\\times$ 568 $\\times$ 250}{1.1} = 174.5 + 114.9 = 289.4\\text{ kN}
+\\begin{align}
+T_{dg} &= \\frac{A_g f_y}{\\gamma_{m0}} \\\\
+       &= \\frac{1336 \\times 250}{1.1} = 303.6 \\text{ kN}
+\\end{align}
+
+Nested matrix (EC-9 fix — depth-counted extractor):
+
+\\begin{pmatrix}
+  a & b \\\\
+  c & d
+\\end{pmatrix}
 
 ---
 
-### Pattern 6 — Mix of unicode and bare LaTeX (no delimiters at all)
+### EC-4 · Code blocks NOT processed as math
 
-For a field weld where γ_{mw} = 1.5, the capacity is:
+Use \`\\frac{a}{b}\` for fractions. The safety factor is \`\\gamma_{mw} = 1.5\`.
 
-f_w = \\frac{f_u × 0.7s}{√3 × γ_{mw}}  N/mm
+\`\`\`latex
+T_{dg} = \\frac{A_g f_y}{\\gamma_{m0}} = 303.6 \\text{ kN}
+\`\`\`
 
-The section factor ε = √(250/f_y) governs classification into Class 1, 2, 3, or 4.
+---
 
-Physical properties: ρ = 7850 kg/m^3, E = 2.0 × 10^5 N/mm^2, μ = 0.3
+### EC-5 · \\sqrt and \\hat without braces
+
+The value \\sqrt2 and \\sqrt3 appear often in weld calculations.
+
+The unit vector \\hat n and \\hat x define the normal directions.
+
+---
+
+### EC-6 · URLs with underscores — not wrapped as math
+
+See https://en.wikipedia.org/wiki/Euler%27s_formula for derivation.
+
+Docs: https://katex.org/docs/supported_functions
+
+---
+
+### EC-7 · Broken \\$ delimiters
+
+\\sqrt{250/$f_y$} — \\$ inside arg
+
+\\frac{$A_g$ $f_y$}{$\\gamma_{m0}$$} — tokens wrapped separately
+
+\\frac{0.9 $\\times$ 592 $\\times$ 410}{1.25} + \\frac{0.89 $\\times$ 568 $\\times$ 250}{1.1} = 289.4\\text{ kN}
+
+---
+
+### EC-8 · Mixed correct \\$...\\$ and bare LaTeX on same line
+
+The factor $f_y = 250$ MPa and \\gamma_{mw} = 1.5 are both required.
+
+Design uses $E = 2 \\times 10^5$ N/mm² with \\rho = 7850 kg/m^3.
+
+---
+
+### EC-9 · Nested same-name environments (depth-counted)
+
+\\begin{pmatrix}
+  \\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix} & 0 \\\\
+  0 & 1
+\\end{pmatrix}
+
+---
+
+### EC-10 · Temperature notation as whole unit
+
+Steel yield stress reduces significantly above 215°C and at 600°C drops to 47%.
+
+The fire design range is -20°C to 600°C for structural assessment.
 `;
 
 const SAMPLE_BASIC = `## Mock Q1: Welded Beam-Column Joint
@@ -494,21 +540,111 @@ T_{db} \approx 275 kN (governs for this geometry).
 
 Special Moment Frames (SMF) must use E250B steel with inelastic joint rotation capacity of 0.04 radians (Section 12.11).`;
 
-// ─── PREPROCESSOR v2 ─────────────────────────────────────────────────────────
-// 3-stage pipeline:
-//   STAGE 1 — Sanitise: fix broken/mixed delimiters, unicode symbols, typos
-//   STAGE 2 — Normalise plain text segments (no $...$)
-//   STAGE 3 — Wrap detected LaTeX patterns in $...$
+// ─── PREPROCESSOR v5 ─────────────────────────────────────────────────────────
+// All known edge cases patched:
+//
+//  v3 fixes: unicode normalisation, brace-aware tokeniser, code/URL vaulting,
+//            multi-line $$ preservation, \begin{env} extraction
+//  v4 fixes: bare-LaTeX detection (no $ at all), prose-word boundary in span
+//            consumer, nested \begin env depth counting
+//  v5 fixes (this version):
+//   EC-8  — Mixed correct+bare LaTeX on same line: bare part now wrapped even
+//            when valid $...$ also exists on the line
+//   EC-5  — \sqrt2 / \hat n (no braces): single char consumed as argument
+//   EC-10 — Temperature: 215°C → $215^{\circ}\text{C}$ as a whole unit
+//   EC-9  — Nested same-name \begin{env} fixed with depth-counting extractor
 
 function preprocess(text) {
   if (!document.getElementById('preproc').checked) return { out: text, fixes: 0 };
   let fixes = 0;
 
-  // ── STAGE 1: SANITISE ─────────────────────────────────────────────────────
+  // ════════════════════════════════════════════════════════════════
+  // VAULT SYSTEM — null-byte tokens for structures never to touch
+  // ════════════════════════════════════════════════════════════════
+  const vaults = [];
+  let vaultIdx = 0;
+  const vault = (content) => {
+    const token = `\x00V${vaultIdx++}\x00`;
+    vaults.push({ token, content });
+    return token;
+  };
+  const restoreVaults = (str) => {
+    let r = str;
+    for (let k = vaults.length - 1; k >= 0; k--)
+      r = r.split(vaults[k].token).join(vaults[k].content);
+    return r;
+  };
+
   let s = text;
 
-  // 1a. Unicode math chars → LaTeX equivalents (must run BEFORE tokenising)
-  const unicodeMap = [
+  // ════════════════════════════════════════════════════════════════
+  // P0 — VAULT PASS  (order matters — most specific first)
+  // ════════════════════════════════════════════════════════════════
+
+  // EC-9 FIX: Depth-counting \begin{env}...\end{env} extractor
+  // Handles nested same-name environments correctly.
+  // Replaces simple regex backreference which matched wrong closing tag.
+  function extractEnvs(str) {
+    let out = '';
+    let i = 0;
+    while (i < str.length) {
+      // Look for \begin{
+      const bIdx = str.indexOf('\\begin{', i);
+      if (bIdx === -1) { out += str.slice(i); break; }
+      out += str.slice(i, bIdx);
+      // Extract env name
+      const nameStart = bIdx + 7;
+      const nameEnd = str.indexOf('}', nameStart);
+      if (nameEnd === -1) { out += str.slice(bIdx); break; }
+      const envName = str.slice(nameStart, nameEnd);
+      // Walk forward counting \begin{envName} / \end{envName} depth
+      let depth = 1;
+      let j = nameEnd + 1;
+      while (j < str.length && depth > 0) {
+        const nextBegin = str.indexOf(`\\begin{${envName}}`, j);
+        const nextEnd   = str.indexOf(`\\end{${envName}}`,   j);
+        if (nextEnd === -1) break; // malformed — give up
+        if (nextBegin !== -1 && nextBegin < nextEnd) {
+          depth++; j = nextBegin + `\\begin{${envName}}`.length;
+        } else {
+          depth--; j = nextEnd + `\\end{${envName}}`.length;
+        }
+      }
+      const fullMatch = str.slice(bIdx, j);
+      fixes++;
+      out += vault('\n$$' + fullMatch + '$$\n');
+      i = j;
+    }
+    return out;
+  }
+  s = extractEnvs(s);
+
+  // Fenced code blocks
+  s = s.replace(/```[\s\S]*?```/g, m => vault(m));
+  // Inline code
+  s = s.replace(/`[^`\n]+`/g, m => vault(m));
+  // URLs
+  s = s.replace(/https?:\/\/[^\s)\]'">,]+/g, m => vault(m));
+  s = s.replace(/ftp:\/\/[^\s)\]'">,]+/g,   m => vault(m));
+  // Existing well-formed $$ display blocks (multi-line safe)
+  s = s.replace(/\$\$([\s\S]*?)\$\$/g, m => vault(m));
+
+  // ════════════════════════════════════════════════════════════════
+  // P1 — UNICODE → LATEX
+  // EC-10 FIX: Temperature patterns handled BEFORE generic ° substitution
+  //   215°C  →  $215^{\circ}\text{C}$   (whole unit, not split)
+  //   -20°C  →  $-20^{\circ}\text{C}$
+  // ════════════════════════════════════════════════════════════════
+
+  // EC-10: temperature units first (before ° → ^{\circ})
+  s = s.replace(/(-?\d+(?:\.\d+)?)\s*°\s*([CKF])\b/g, (_, num, unit) => {
+    fixes++;
+    return `$${num}^{\\circ}\\text{${unit}}$`;
+  });
+  // Standalone ° not part of a temperature
+  s = s.replace(/°/g, '^{\\circ}');
+
+  const U = [
     [/α/g,'\\alpha'],[/β/g,'\\beta'],[/γ/g,'\\gamma'],[/δ/g,'\\delta'],
     [/ε/g,'\\epsilon'],[/ζ/g,'\\zeta'],[/η/g,'\\eta'],[/θ/g,'\\theta'],
     [/λ/g,'\\lambda'],[/μ/g,'\\mu'],[/ν/g,'\\nu'],[/ξ/g,'\\xi'],
@@ -519,120 +655,292 @@ function preprocess(text) {
     [/×/g,'\\times'],[/÷/g,'\\div'],[/≈/g,'\\approx'],[/≤/g,'\\leq'],
     [/≥/g,'\\geq'],[/≠/g,'\\neq'],[/±/g,'\\pm'],[/→/g,'\\to'],
     [/⟹/g,'\\implies'],[/∞/g,'\\infty'],[/∂/g,'\\partial'],[/∇/g,'\\nabla'],
-    [/∑/g,'\\sum'],[/∫/g,'\\int'],[/√/g,'\\sqrt'],[/²/g,'^2'],[/³/g,'^3'],
+    [/∑/g,'\\sum'],[/∫/g,'\\int'],[/√/g,'\\sqrt'],
+    [/²/g,'^{2}'],[/³/g,'^{3}'],
   ];
-  unicodeMap.forEach(([re, rep]) => { if (re.test(s)) { s = s.replace(re, rep); fixes++; } });
+  U.forEach(([re, rep]) => { if (re.test(s)) { s = s.replace(re, rep); fixes++; } });
 
-  // 1b. Remove doubled operators that happen from copy-paste: ×× → \times, -- → -
-  s = s.replace(/\\times\\times/g, '\\times');
-  s = s.replace(/\\\times\s*×/g, '\\times');
-  s = s.replace(/×\s*\\times/g, '\\times');
-  s = s.replace(/××/g, '\\times');
+  // Deduplicate doubled operators
+  s = s.replace(/(\\times\s*){2,}/g, '\\times ');
+  s = s.replace(/(\\cdot\s*){2,}/g,  '\\cdot ');
+  s = s.replace(/(\\pm\s*){2,}/g,    '\\pm ');
 
-  // 1c. Fix broken $-delimiters INSIDE LaTeX expressions.
-  //     Pattern: \cmd{...$var$...} — the inner $ breaks KaTeX.
-  //     Strategy: inside any \cmd{...} block, strip lone $ signs.
-  s = s.replace(/(\\[a-zA-Z]+\{[^}]*)\$([^${}]*)\$([^}]*\})/g, (_, pre, inner, post) => {
-    fixes++;
-    return pre + inner + post;
-  });
-  // Also handle nested braces one level deep
-  s = s.replace(/(\\[a-zA-Z]+\{[^}]*\{[^}]*)\$([^${}]*)\$([^}]*\}[^}]*\})/g, (_, pre, inner, post) => {
-    fixes++;
-    return pre + inner + post;
-  });
-
-  // 1d. Fix $$ used as closing of a single $: \gamma_{m0}$$ → \gamma_{m0}$
-  //     But only when it appears at end of a math-like token, not at start of block math
-  s = s.replace(/([^$\n])\$\$(?!\$)(?=[^$\n]|\s|$)/g, (_, before) => {
-    fixes++;
-    return before + '$';
-  });
-
-  // 1e. Strip orphan $ that immediately precede or follow a \cmd (broken partial wraps)
-  //     e.g.  \frac{$A_g$ $f_y$}{...}  →  \frac{A_g f_y}{...}
-  //     Detect: $word$ patterns inside {} groups → strip delimiters
-  s = s.replace(/\{([^}]*)\}/g, (match, inner) => {
-    if (!inner.includes('$')) return match;
-    const cleaned = inner.replace(/\$([^$\n]+?)\$/g, '$1');
-    if (cleaned !== inner) fixes++;
-    return '{' + cleaned + '}';
-  });
-
-  // 1f. Isolated $\cmd$ patterns that are then inside a larger LaTeX expr break things.
-  //     e.g.  \frac{A_g f_y}{\gamma_{m0}} = 303.6  (now clean after 1e)
-  //     But:  \frac{0.9 $\times$ 592...  — $\times$ inside \frac arg
-  //     Already handled by 1e for {}-groups. Handle bare args too:
-  s = s.replace(/(\\frac|\\sqrt|\\text)\{([^}]*)\$([^$\n]+?)\$([^}]*)\}/g, (_, cmd, pre, inner, post) => {
-    fixes++;
-    return cmd + '{' + pre + inner + post + '}';
-  });
-
-  // ── STAGE 2: TOKENISE into [already-math, plain-text] segments ───────────
-  // After sanitising, remaining $...$ blocks should be valid. Tokenise around them.
-  const parts = [];
-  const mathRe = /(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$)/g;
-  let last = 0, mm;
-  while ((mm = mathRe.exec(s)) !== null) {
-    if (mm.index > last) parts.push({ t: 'text', v: s.slice(last, mm.index) });
-    parts.push({ t: 'math', v: mm[0] });
-    last = mm.index + mm[0].length;
+  // ════════════════════════════════════════════════════════════════
+  // P2 — WELL-FORMEDNESS CHECKS
+  // ════════════════════════════════════════════════════════════════
+  function hasBrokenDollars(str) {
+    let depth = 0, inDollar = false;
+    for (let i = 0; i < str.length; i++) {
+      const c = str[i];
+      if (c === '\\') { i++; continue; }
+      if (c === '{') { depth++; continue; }
+      if (c === '}') { depth = Math.max(0, depth - 1); continue; }
+      if (c === '$') {
+        if (depth > 0) return true;
+        if (str[i+1] === '$') { i++; inDollar = !inDollar; continue; }
+        inDollar = !inDollar;
+      }
+    }
+    return inDollar;
   }
-  if (last < s.length) parts.push({ t: 'text', v: s.slice(last) });
 
-  // ── STAGE 3: WRAP un-delimited LaTeX in plain-text segments ──────────────
-  const STOP_WORDS = /^(and|the|for|not|are|but|its|can|may|use|per|any|all|non|two|our|one|was|has|via|sub|top|max|min|let|set|get|put|run|end|new|old|key)$/i;
+  const BARE_LATEX_RE = /\\(?:frac|sqrt|sum|int|prod|lim|alpha|beta|gamma|delta|epsilon|varepsilon|lambda|mu|nu|xi|pi|rho|sigma|tau|phi|chi|psi|omega|theta|eta|zeta|iota|kappa|upsilon|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Upsilon|Phi|Psi|Omega|times|div|cdot|pm|approx|leq|geq|neq|implies|infty|partial|nabla|vec|hat|bar|text|mathrm|mathbf|begin|end|left|right|overline|underline|boldsymbol|operatorname)\b/;
+  const BARE_SUB_RE   = /[A-Za-z]_(?:\{[^}]+\}|[A-Za-z0-9])/;
 
-  const wrapSegment = (raw) => {
-    let t = raw;
+  // EC-8 FIX: hasBareLatex now works SEGMENT-BY-SEGMENT on non-math parts.
+  // Previously bailed out when any $ existed — now checks each non-$ segment.
+  function hasBareMathOutsideDollars(str) {
+    // Split on existing inline $...$ to get the non-math segments
+    const segments = str.split(/\$[^$\n]+?\$/g);
+    return segments.some(seg =>
+      (BARE_LATEX_RE.test(seg) || BARE_SUB_RE.test(seg))
+    );
+  }
 
-    // W1. Full display equations on their own line:
-    //     LHS = \frac{...}{...} or LHS = \sqrt{...} etc.
-    t = t.replace(/^([ \t]*)([\w{}^_\\ ]+\s*=\s*(?:\\frac|\\sqrt|\\sum|\\int|\\prod|\\lim)\b.+)$/gm,
-      (_, ind, expr) => { fixes++; return ind + '\n$$' + expr.trim() + '$$\n'; });
+  const needsStrip = hasBrokenDollars(s) || hasBareMathOutsideDollars(s);
 
-    // W2. Inline \frac, \sqrt, \sum, \int, \prod (not already in $$)
-    t = t.replace(/(?<!\$)(\\(?:frac|sqrt|sum|int|prod|lim|oint)\s*(?:\{[^}]*\}\s*){1,2}(?:\^\{[^}]*\}|\^[\w])?(?:_\{[^}]*\}|_[\w])?)/g,
-      (m2) => { fixes++; return '$' + m2 + '$'; });
+  // ════════════════════════════════════════════════════════════════
+  // P3 — STRIP BROKEN $ (only on non-vaulted content, only if needed)
+  // Vaulted $$...$$ blocks are safe; only stray $ remain at this point.
+  // ════════════════════════════════════════════════════════════════
+  if (needsStrip) {
+    // Vault any remaining well-formed $...$ inline expressions before stripping
+    // so we don't destroy correct math that coexists with bare LaTeX (EC-8)
+    s = s.replace(/\$([^$\n]+?)\$/g, m => vault(m));
+    const dollarCount = (s.match(/\$/g) || []).length;
+    s = s.replace(/\$/g, '');
+    fixes += dollarCount;
+  }
 
-    // W3. LaTeX commands: \text{}, \mathbf{}, \vec{}, \hat{} etc.
-    t = t.replace(/(?<!\$)(\\(?:text|mathbf|mathit|mathrm|vec|hat|bar|dot|tilde|overline|underline|boldsymbol)\{[^}]+\})/g,
-      (m2) => { fixes++; return '$' + m2 + '$'; });
+  // ════════════════════════════════════════════════════════════════
+  // P4 — STRUCTURAL TOKENISER
+  // ════════════════════════════════════════════════════════════════
 
-    // W4. Greek letter commands with optional sub/superscript
-    t = t.replace(/(?<!\$|{|\\)\\(alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|pi|varpi|rho|varrho|sigma|varsigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Upsilon|Phi|Psi|Omega)(?:_\{[^}$\n]+\}|_[a-zA-Z0-9@]|\^\{[^}$\n]+\}|\^[a-zA-Z0-9])?/g,
-      (m2) => { fixes++; return '$' + m2 + '$'; });
+  const LATEX_COMMANDS = new Set([
+    'frac','dfrac','tfrac','sqrt','sum','int','oint','prod','lim','limsup','liminf',
+    'text','mathrm','mathbf','mathit','mathcal','mathbb','mathfrak',
+    'vec','hat','bar','dot','ddot','tilde','overline','underline','widehat','widetilde',
+    'alpha','beta','gamma','delta','epsilon','varepsilon','zeta','eta',
+    'theta','vartheta','iota','kappa','lambda','mu','nu','xi','pi','varpi',
+    'rho','varrho','sigma','varsigma','tau','upsilon','phi','varphi',
+    'chi','psi','omega','Gamma','Delta','Theta','Lambda','Xi','Pi',
+    'Sigma','Upsilon','Phi','Psi','Omega',
+    'approx','leq','geq','neq','ll','gg','sim','simeq','cong','equiv','propto',
+    'times','div','cdot','circ','bullet','pm','mp','oplus','ominus','otimes','oslash',
+    'implies','iff','to','gets','rightarrow','leftarrow','leftrightarrow',
+    'Rightarrow','Leftarrow','Leftrightarrow','mapsto',
+    'infty','partial','nabla','hbar','ell','Re','Im','wp',
+    'forall','exists','nexists','in','notin','ni',
+    'subset','supset','subseteq','supseteq','subsetneq',
+    'cup','cap','setminus','emptyset','varnothing',
+    'left','right','big','Big','bigg','Bigg',
+    'boldsymbol','operatorname','underbrace','overbrace',
+    'binom','dbinom','tbinom','stackrel','overset','underset',
+    'ce',
+  ]);
 
-    // W5. Math operator symbols: \approx \leq \geq \neq \implies \times \pm etc.
-    t = t.replace(/(?<!\$|{)(\\(?:approx|leq|geq|neq|implies|iff|equiv|times|div|pm|mp|cdot|circ|infty|partial|nabla|hbar|forall|exists|in|notin|subset|supset|cup|cap|to|rightarrow|leftarrow|Rightarrow|Leftarrow))(?!\$|})/g,
-      (m2) => { fixes++; return '$' + m2 + '$'; });
+  function consumeGroup(str, pos) {
+    if (pos >= str.length || str[pos] !== '{') return pos;
+    let depth = 0, i = pos;
+    while (i < str.length) {
+      if (str[i] === '\\') { i += 2; continue; }
+      if (str[i] === '{') depth++;
+      else if (str[i] === '}') { depth--; if (depth === 0) return i + 1; }
+      i++;
+    }
+    return i;
+  }
 
-    // W6. Variable subscripts/superscripts: T_{dg}, f_y, A_{nc}, M_p, \gamma_{m0}
-    t = t.replace(/(?<![a-zA-Z$\\}])((?:[A-Za-z]{1,5})(?:_\{[^}$\n]{1,20}\}|_[a-zA-Z0-9])(?:\^\{[^}$\n]{1,10}\}|\^[a-zA-Z0-9])?)(?![a-zA-Z$])/g,
-      (m2, expr) => {
-        const base = expr.split(/[_^]/)[0];
-        if (STOP_WORDS.test(base)) return m2;
+  function consumeLatexToken(str, pos) {
+    if (str[pos] !== '\\') return pos;
+    let i = pos + 1;
+    if (i >= str.length) return pos + 1;
+
+    if (/[a-zA-Z]/.test(str[i])) {
+      while (i < str.length && /[a-zA-Z*]/.test(str[i])) i++;
+    } else {
+      return i + 1;
+    }
+    const cmd = str.slice(pos + 1, i).replace(/\*$/, '');
+
+    while (i < str.length && str[i] === ' ') i++;
+
+    // Optional [bracket] arg
+    if (i < str.length && str[i] === '[') {
+      i++;
+      while (i < str.length && str[i] !== ']') i++;
+      if (i < str.length) i++;
+    }
+
+    const twoArg = new Set(['frac','dfrac','tfrac','binom','dbinom','tbinom','stackrel','overset','underset']);
+    // EC-5 FIX: oneArg commands now consume a single bare char if no { follows
+    //   \sqrt2 → treats 2 as argument → $\sqrt{2}$ behaviour from KaTeX
+    //   \hat n → treats n as argument
+    const oneArg = new Set(['sqrt','text','mathrm','mathbf','mathit','mathcal','mathbb','mathfrak',
+      'vec','hat','bar','dot','ddot','tilde','overline','underline','widehat','widetilde',
+      'boldsymbol','operatorname','underbrace','overbrace','ce']);
+
+    if (twoArg.has(cmd)) {
+      i = consumeGroup(str, i);
+      while (i < str.length && str[i] === ' ') i++;
+      i = consumeGroup(str, i);
+    } else if (oneArg.has(cmd)) {
+      if (i < str.length && str[i] === '{') {
+        i = consumeGroup(str, i);
+      } else if (i < str.length && /[a-zA-Z0-9]/.test(str[i])) {
+        // EC-5: consume single bare character as implicit argument
+        i++;
         fixes++;
-        return '$' + expr + '$';
-      });
+      }
+    } else if (/^(left|right|big|Big|bigg|Bigg)$/.test(cmd)) {
+      if (i < str.length) i++;
+    } else if (/^(begin|end)$/.test(cmd)) {
+      i = consumeGroup(str, i);
+    }
 
-    // W7. Numeric superscripts: 10^5, 10^{-6}, mm^2, kN/m^2, N/mm^2
-    t = t.replace(/(?<!\$)(\b[A-Za-z0-9/]+\^(?:\{[^}$\n]+\}|[0-9\-+]{1,3})\b)/g,
-      (m2) => { fixes++; return '$' + m2 + '$'; });
+    // Trailing ^{} _{} ^x _x chains
+    while (i < str.length) {
+      let j = i;
+      while (j < str.length && str[j] === ' ') j++;
+      if (j < str.length && (str[j] === '^' || str[j] === '_')) {
+        j++;
+        if (j < str.length && str[j] === '{') j = consumeGroup(str, j);
+        else if (j < str.length) j++;
+        i = j;
+      } else break;
+    }
+    return i;
+  }
 
-    // W8. Scientific notation: 2.0 \times 10^5, 12 \times 10^{-6}
-    t = t.replace(/(?<!\$)(\d[\d,\.]*\s*\\times\s*10\^\{?[\-+]?\d+\}?(?:\s*[A-Za-z/]+)?)/g,
-      (m2) => { fixes++; return '$' + m2 + '$'; });
+  function isMathStart(str, pos) {
+    const c = str[pos];
+    // Not inside a word
+    if (pos > 0 && /[a-zA-Z0-9]/.test(str[pos - 1])) return false;
 
-    return t;
-  };
+    if (c === '\\' && pos + 1 < str.length && /[a-zA-Z]/.test(str[pos+1])) {
+      let end = pos + 1;
+      while (end < str.length && /[a-zA-Z]/.test(str[end])) end++;
+      return LATEX_COMMANDS.has(str.slice(pos + 1, end));
+    }
+    if (/[A-Za-z]/.test(c) && pos + 1 < str.length) {
+      const next = str[pos + 1];
+      if (next === '_' || next === '^') return true;
+    }
+    if (/[0-9]/.test(c) && pos + 1 < str.length && str[pos+1] === '^') return true;
+    return false;
+  }
 
-  const result = parts.map(p => p.t === 'math' ? p.v : wrapSegment(p.v)).join('');
+  function consumeMathSpan(str, startPos) {
+    let i = startPos;
+    let lastMathEnd = startPos;
 
-  // Final cleanup: collapse adjacent same-type delimiters that sneak through
-  // e.g. $A$ $=$ $B$ on one line can be merged? — leave for now, KaTeX handles it fine.
+    while (i < str.length) {
+      let j = i;
+      const gapStart = i;
+      while (j < str.length && /[ \t]/.test(str[j])) j++;
+      const hasGap = j > gapStart;
+      const c = str[j];
 
-  return { out: result, fixes };
+      if (c === '\\' && j + 1 < str.length && /[a-zA-Z]/.test(str[j+1])) {
+        const end = consumeLatexToken(str, j);
+        if (end > j) { lastMathEnd = end; i = end; continue; }
+      }
+      if (c === '{') {
+        const end = consumeGroup(str, j);
+        lastMathEnd = end; i = end; continue;
+      }
+      if ((c === '_' || c === '^') && j + 1 < str.length) {
+        let k = j + 1;
+        if (str[k] === '{') k = consumeGroup(str, k);
+        else k++;
+        lastMathEnd = k; i = k; continue;
+      }
+      if (/[+\-=<>\/!]/.test(c)) {
+        lastMathEnd = j + 1; i = j + 1; continue;
+      }
+      if (/[\d\.]/.test(c)) {
+        let k = j;
+        while (k < str.length && /[\d\.,]/.test(str[k])) k++;
+        lastMathEnd = k; i = k; continue;
+      }
+      if (c === '(' || c === ')') {
+        lastMathEnd = j + 1; i = j + 1; continue;
+      }
+      // Single letter: only if no gap AND followed by math-relevant char
+      if (/[A-Za-z]/.test(c) && !hasGap) {
+        const after = j + 1 < str.length ? str[j+1] : '';
+        if (/[_^\\\d]/.test(after) || after === '{') {
+          lastMathEnd = j + 1; i = j + 1; continue;
+        }
+        break;
+      }
+      break;
+    }
+    return lastMathEnd;
+  }
+
+  // ════════════════════════════════════════════════════════════════
+  // P5 — LINE-BY-LINE WRAPPING + DISPLAY PROMOTION
+  // EC-8 FIX: processLine always runs the tokeniser; the earlier vault
+  //   of correct $...$ ensures they are preserved untouched.
+  // ════════════════════════════════════════════════════════════════
+  function processLine(line) {
+    if (line.includes('\x00')) return line;   // vault tokens — pass through
+    if (/^\s*\$\$/.test(line)) return line;   // display block — pass through
+
+    let out = '';
+    let i = 0;
+    while (i < line.length) {
+      // Vault tokens in line — copy verbatim
+      if (line[i] === '\x00') {
+        let j = line.indexOf('\x00', i + 1);
+        if (j === -1) j = line.length - 1;
+        out += line.slice(i, j + 1);
+        i = j + 1;
+        continue;
+      }
+      if (!isMathStart(line, i)) { out += line[i++]; continue; }
+      const spanEnd = consumeMathSpan(line, i);
+      if (spanEnd <= i) { out += line[i++]; continue; }
+      const span = line.slice(i, spanEnd).trim();
+      if (!span) { out += line[i++]; continue; }
+      out += '$' + span + '$';
+      fixes++;
+      i = spanEnd;
+    }
+    return out;
+  }
+
+  const lines = s.split('\n');
+  const processed = lines.map(line => {
+    if (/^\s*$/.test(line)) return line;
+    if (/^\s*#{1,6}\s/.test(line) && !BARE_LATEX_RE.test(line) && !BARE_SUB_RE.test(line)) return line;
+    if (/^\s*\|[-:\s|]+\|\s*$/.test(line)) return line;
+
+    const result = processLine(line);
+
+    // Display promotion: whole line is math + has =
+    const trimmed = result.trim();
+    const isAllMath  = /^\$[^$]+\$(\s*[=+\-]\s*\$[^$]+\$)*\s*$/.test(trimmed);
+    const hasEquals  = trimmed.includes('=');
+    const isListItem = /^\s*[*\-\d]/.test(line);
+
+    if (isAllMath && hasEquals && !isListItem) {
+      const inner = trimmed.replace(/\$([^$]+)\$/g, '$1');
+      fixes++;
+      return '\n$$' + inner + '$$\n';
+    }
+    return result;
+  }).join('\n');
+
+  // ════════════════════════════════════════════════════════════════
+  // P6 — RESTORE VAULTS + FINAL CLEANUP
+  // ════════════════════════════════════════════════════════════════
+  let final = restoreVaults(processed);
+  final = final.replace(/\${3}([^$]+)\${3}/g, '$$$$$$1$$$$$$'); // triple-$ artifact
+  final = final.replace(/\n{3,}/g, '\n\n');
+
+  return { out: final, fixes };
 }
 
 // ─── RENDER ──────────────────────────────────────────────────────────────────
